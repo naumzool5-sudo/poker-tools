@@ -41,6 +41,10 @@
   .empty { color:var(--muted); font-size:12px; margin-top:8px; }
 
   .plan-row { display:flex; gap:8px; flex-wrap:wrap; }
+  .branch { margin-bottom:10px; }
+  .branch-title { font-size:13px; color:#c7d2fe; font-weight:600; margin-bottom:6px; }
+  .branch-title .opt { color:var(--muted); font-weight:400; font-size:11.5px; }
+  .plan-opt.small { flex:1 1 calc(50% - 8px); font-size:12.5px; padding:9px 6px; }
   .plan-opt { flex:1 1 calc(50% - 8px); padding:11px 8px; border:2px solid var(--line); border-radius:10px;
               background:#18213a; text-align:center; cursor:pointer; font-size:13.5px; font-weight:600; }
   .plan-opt.on { border-color:#10b981; background:#064e3b; color:#d1fae5; }
@@ -54,7 +58,7 @@
 </head>
 <body>
 
-<h1>Предпросмотр v3</h1>
+<h1>Предпросмотр v4: план по ветвям</h1>
 <div class="sub">Каждое действие — своя галочка и своё поле рук. Основной тренажёр не тронут.</div>
 
 <div class="panel">
@@ -62,14 +66,37 @@
   <div id="acts"></div>
 </div>
 
-<div class="panel">
+<div class="panel" id="planBranches">
   <div class="label">План на следующую улицу</div>
-  <div class="plan-row" id="planRow">
-    <div class="plan-opt" data-v="check">Чек</div>
-    <div class="plan-opt" data-v="bet">Бет</div>
-    <div class="plan-opt" data-v="fold">Фолд</div>
-    <div class="plan-opt" data-v="see">По карте</div>
+
+  <div class="branch">
+    <div class="branch-title">Если он чекнет</div>
+    <div class="plan-row" data-branch="check">
+      <div class="plan-opt" data-v="bet23">Бет 2/3</div>
+      <div class="plan-opt" data-v="bet12">Бет 1/2</div>
+      <div class="plan-opt" data-v="check">Чек</div>
+    </div>
   </div>
+
+  <div class="branch">
+    <div class="branch-title">Если он поставит</div>
+    <div class="plan-row" data-branch="facing">
+      <div class="plan-opt" data-v="call">Колл</div>
+      <div class="plan-opt" data-v="fold">Фолд</div>
+      <div class="plan-opt" data-v="raise">Рейз</div>
+    </div>
+  </div>
+
+  <div class="branch">
+    <div class="branch-title">Карта, которая меняет план <span class="opt">необязательно</span></div>
+    <div class="plan-row" data-branch="card" id="cardRow">
+      <div class="plan-opt small" data-v="flush">Флеш-карта</div>
+      <div class="plan-opt small" data-v="over">Оверкарта</div>
+      <div class="plan-opt small" data-v="pair">Спарка</div>
+      <div class="plan-opt small" data-v="straight">Стрит-карта</div>
+    </div>
+  </div>
+
   <button class="btn" id="check">Проверить (демо)</button>
   <div class="res" id="res"></div>
 </div>
@@ -154,16 +181,27 @@ ACTIONS.forEach(a => {
   render(a.key);
 });
 
-document.getElementById("planRow").addEventListener("click", (e) => {
-  const opt = e.target.closest(".plan-opt");
-  if (!opt) return;
-  document.querySelectorAll("#planRow .plan-opt").forEach(x => x.classList.remove("on"));
-  opt.classList.add("on");
+document.querySelectorAll('.plan-row[data-branch]').forEach(row => {
+  const branch = row.dataset.branch;
+  row.addEventListener("click", (e) => {
+    const opt = e.target.closest(".plan-opt");
+    if (!opt) return;
+    if (branch === "card") {
+      opt.classList.toggle("on");
+    } else {
+      row.querySelectorAll(".plan-opt").forEach(x => x.classList.remove("on"));
+      opt.classList.add("on");
+    }
+  });
 });
+
+function picked(branch) {
+  return [...document.querySelectorAll(`.plan-row[data-branch="${branch}"] .plan-opt.on`)]
+    .map(x => x.dataset.v);
+}
 
 document.getElementById("check").addEventListener("click", () => {
   const chosen = ACTIONS.filter(a => state[a.key].on);
-  const plan = document.querySelector("#planRow .plan-opt.on");
   const lines = [];
 
   if (!chosen.length) {
@@ -176,8 +214,19 @@ document.getElementById("check").addEventListener("click", () => {
         : `<span class="no">❌ ${a.title} отмечен, но руки не добавлены</span>`);
     });
   }
-  lines.push(plan ? `<span class="ok">✅ план: ${plan.textContent}</span>`
-                  : '<span class="no">❌ план не выбран</span>');
+  const ifCheck = picked("check");
+  const ifFacing = picked("facing");
+  const cards = picked("card");
+
+  lines.push(ifCheck.length
+    ? `<span class="ok">✅ он чекнет → ${ifCheck.join(", ")}</span>`
+    : '<span class="no">❌ не сказано, что делаешь на его чек</span>');
+  lines.push(ifFacing.length
+    ? `<span class="ok">✅ он поставит → ${ifFacing.join(", ")}</span>`
+    : '<span class="no">❌ не сказано, что делаешь на его бет</span>');
+  if (cards.length) {
+    lines.push(`<span class="ok">✅ карта меняет план: ${cards.join(", ")}</span>`);
+  }
   document.getElementById("res").innerHTML = lines.join("<br>");
 });
 </script>
