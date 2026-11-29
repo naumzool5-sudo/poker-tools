@@ -81,6 +81,36 @@
   .range-open { cursor: pointer; }
   .seat[data-pos]:hover .badge { border-color: #60a5fa; color: #bfdbfe; }
   /* range-drawer: панель сбоку на десктопе, шторка снизу на телефоне */
+  /* goalBlockJs: цель из спектра соперника и план по ветвям */
+  .hidden-input { display:none; }
+  .gblock { margin-bottom: 10px; }
+  .act-box2 { border:2px solid var(--line); border-radius:10px; background:#18213a; padding:9px; margin-bottom:8px; }
+  .act-box2.on { border-color:#3b82f6; background:#1b2a52; }
+  .act-head2 { display:flex; align-items:center; gap:9px; cursor:pointer; user-select:none; }
+  .act-chk { width:20px; height:20px; border-radius:5px; border:2px solid #4b5563; background:#0f172a;
+             display:flex; align-items:center; justify-content:center; font-size:13px; color:#fff; }
+  .act-box2.on .act-chk { background:#3b82f6; border-color:#3b82f6; }
+  .act-name { font-weight:700; font-size:14px; }
+  .act-num { margin-left:auto; color:var(--muted); font-size:11.5px; }
+  .act-body2 { display:none; margin-top:8px; }
+  .act-box2.on .act-body2 { display:block; }
+  .g-grid { display:grid; grid-template-columns:repeat(13, minmax(0,1fr)); gap:2px;
+            touch-action:none; user-select:none; -webkit-user-select:none; }
+  .g-cell { aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; font-size:7px;
+            background:#0f172a; border-radius:3px; color:#3f4a63; font-weight:600; letter-spacing:-.2px; }
+  .g-cell.his { background:#3b2a63; color:#c4b5fd; }
+  .g-cell.sel { background:#1d4ed8; color:#fff; }
+  .g-cell.blocked { opacity:.3; }
+  .g-chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
+  .g-chip { padding:3px 8px; border-radius:999px; background:#0f172a; border:1px solid var(--line); font-size:11.5px; }
+  .g-chip b { color:#93c5fd; }
+  .branchlbl { font-size:12.5px; color:#c7d2fe; font-weight:600; margin:8px 0 5px; }
+  .plrow { display:flex; gap:6px; flex-wrap:wrap; }
+  .plopt { flex:1 1 calc(33% - 6px); padding:9px 5px; border:2px solid var(--line); border-radius:9px;
+           background:#18213a; text-align:center; font-size:12px; font-weight:600; cursor:pointer; }
+  .plopt.on { border-color:#10b981; background:#064e3b; color:#d1fae5; }
+  .gnote { color:var(--muted); font-size:11.5px; }
+
   .range-modal { position: fixed; inset: 0; background: transparent; display: none;
                  justify-content: flex-end; align-items: stretch; z-index: 50; pointer-events: none; }
   .range-modal.open { display: flex; }
@@ -131,6 +161,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-1 · цель из спектра соперника, план по ветвям</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -930,11 +961,13 @@ function render() {
         ${s.options.map(o => `<button class="opt" data-opt="${o}">${o}</button>`).join("")}
       </div>
 
-      <label>Цель: кого хочешь увидеть в колле или в фолде?</label>
-      <input type="text" id="goal" placeholder="колл от Ax, фолд от A-high" autocomplete="off">
+      <label>Цель ставки</label>
+      <div id="goalBlock" class="gblock"></div>
+      <input type="text" id="goal" class="hidden-input" autocomplete="off">
 
       <label>План на следующую улицу</label>
-      <input type="text" id="plan" placeholder="на рейз — фолд, на чек — бет 2/3" autocomplete="off">
+      <div id="planBlock" class="gblock"></div>
+      <input type="text" id="plan" class="hidden-input" autocomplete="off">
 
       <div class="btns">
         <button class="primary" id="check">Проверить</button>
@@ -943,6 +976,9 @@ function render() {
       <div class="verdict" id="verdict"></div>
     </div>
   `;
+  renderGoalBlock();
+  renderPlanBlock();
+
   const tableEl = document.querySelector(".table-wrap");
   if (tableEl) tableEl.addEventListener("click", e => {
     const seat = e.target.closest(".seat");
@@ -996,6 +1032,8 @@ function check() {
     correct: s.correct || "",
     actOk: actOk === null ? null : actOk,
     goal: goal,
+    goalActions: JSON.parse(JSON.stringify(goalState)),
+    planBranches: JSON.parse(JSON.stringify(planState)),
     purpose: userPurpose,
     purposeMatch: purposeMatch,
     goalOk: gOk,
@@ -1139,6 +1177,8 @@ function rebuildSpots() {
 }
 
 function bootQuiz() {
+  goalState = { call: { on: false, hands: [] }, fold: { on: false, hands: [] }, raise: { on: false, hands: [] } };
+  planState = { ifCheck: "", ifFacing: "", cards: [] };
   rebuildSpots();
   idx = 0; selected = null; answered = false;
   answeredSet.clear();
@@ -1359,6 +1399,167 @@ function updateAddCount() {
 }
 
 
+
+/* ---------- цель из спектра соперника + план по ветвям ---------- */
+const GOAL_ACTIONS = [
+  { key: "call", title: "Колл" },
+  { key: "fold", title: "Фолд" },
+  { key: "raise", title: "Рейз" }
+];
+let goalState = { call: { on: false, hands: [] }, fold: { on: false, hands: [] }, raise: { on: false, hands: [] } };
+let planState = { ifCheck: "", ifFacing: "", cards: [] };
+
+function hisRangeForSpot(spot) {
+  const villain = (spot.villains && spot.villains[0]) || "";
+  const rec = (state.narrowed || []).filter(n =>
+    n.hand === spot.id && (!villain || n.villain === villain) && (n.kept || []).length
+  ).pop();
+  return rec ? { hands: rec.kept, combos: rec.leftCombos, note: "после сужения" } : null;
+}
+
+function goalCellHand(i, j) {
+  const r1 = RANKS13[i], r2 = RANKS13[j];
+  if (i === j) return r1 + r1;
+  if (i < j) return r1 + r2 + "s";
+  return r2 + r1 + "o";
+}
+
+function composeGoal() {
+  const parts = [];
+  GOAL_ACTIONS.forEach(a => {
+    const st = goalState[a.key];
+    if (st.on && st.hands.length) parts.push(a.title.toLowerCase() + " от " + st.hands.join(", "));
+  });
+  return parts.join("; ");
+}
+
+function composePlan() {
+  const parts = [];
+  if (planState.ifCheck) parts.push("если он чекнет — " + planState.ifCheck);
+  if (planState.ifFacing) parts.push("если он поставит — " + planState.ifFacing);
+  if (planState.cards.length) parts.push("карта меняет план: " + planState.cards.join(", "));
+  return parts.join("; ");
+}
+
+function paintGrid(grid, key) {
+  let painting = null;
+  const apply = (hand, on) => {
+    const arr = goalState[key].hands;
+    const k = arr.indexOf(hand);
+    if (on && k < 0) arr.push(hand);
+    if (!on && k >= 0) arr.splice(k, 1);
+  };
+  grid.addEventListener("pointerdown", (e) => {
+    const c = e.target.closest(".g-cell");
+    if (!c || c.classList.contains("blocked")) return;
+    goalState[key].on = true;
+    painting = !goalState[key].hands.includes(c.dataset.h);
+    apply(c.dataset.h, painting);
+    e.preventDefault();
+    renderGoalBlock();
+  });
+  grid.addEventListener("pointermove", (e) => {
+    if (painting === null) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const c = el && el.closest ? el.closest(".g-cell") : null;
+    if (!c || c.classList.contains("blocked")) return;
+    if (goalState[key].hands.includes(c.dataset.h) !== painting) {
+      apply(c.dataset.h, painting);
+      e.preventDefault();
+      renderGoalBlock();
+    }
+  });
+  if (!window.paintWindowBound) {
+    window.paintWindowBound = true; /* paintWindowBound */
+    window.addEventListener("pointerup", () => { window.paintActive = false; if (window.paintClear) window.paintClear(); });
+    window.addEventListener("pointercancel", () => { window.paintActive = false; if (window.paintClear) window.paintClear(); });
+  }
+  window.paintClear = () => { painting = null; };
+}
+
+function renderGoalBlock() {
+  const box = document.getElementById("goalBlock");
+  if (!box) return;
+  const spot = SPOTS[idx] || {};
+  const his = hisRangeForSpot(spot);
+
+  if (!his) {
+    box.innerHTML = `<div class="gnote">Сначала сузь его спектр — ткни в позицию за столом и сними руки. Пока спектр не сужен, цель отмечать не из чего.</div>`;
+    const g = document.getElementById("goal");
+    if (g) g.value = "";
+    return;
+  }
+
+  const dead = boardDead(spot.board || "");
+  box.innerHTML = GOAL_ACTIONS.map(a => {
+    const st = goalState[a.key];
+    const cells = [];
+    for (let i = 0; i < 13; i++) for (let j = 0; j < 13; j++) {
+      const h = goalCellHand(i, j);
+      const inHis = his.hands.includes(h);
+      const sel = st.hands.includes(h);
+      cells.push(`<div class="g-cell ${inHis ? (sel ? "sel" : "his") : "blocked"}" data-h="${h}">${h}</div>`);
+    }
+    return `<div class="act-box2 ${st.on ? "on" : ""}" data-key="${a.key}">
+      <div class="act-head2">
+        <div class="act-chk">${st.on ? "✓" : ""}</div>
+        <div class="act-name">${a.title}</div>
+        <div class="act-num">${st.hands.length ? st.hands.length + " рук" : "—"}</div>
+      </div>
+      <div class="act-body2">
+        <div class="g-grid" data-grid="${a.key}">${cells.join("")}</div>
+        ${st.hands.length ? `<div class="g-chips">${st.hands.map(h => `<div class="g-chip"><b>${h}</b></div>`).join("")}</div>` : ""}
+      </div>
+    </div>`;
+  }).join("") +
+  `<div class="gnote">В его спектре: ${his.hands.length} рук · ${his.combos} комбо (${his.note}). Не разложено: ${Math.max(0, his.hands.length - new Set([...goalState.call.hands, ...goalState.fold.hands, ...goalState.raise.hands]).size)} рук.</div>`;
+
+  box.querySelectorAll(".act-head2").forEach(h => {
+    h.addEventListener("click", () => {
+      const key = h.parentElement.dataset.key;
+      goalState[key].on = !goalState[key].on;
+      renderGoalBlock();
+    });
+  });
+  box.querySelectorAll(".g-grid").forEach(g => paintGrid(g, g.dataset.grid));
+
+  const gInput = document.getElementById("goal");
+  if (gInput) gInput.value = composeGoal();
+}
+
+function renderPlanBlock() {
+  const box = document.getElementById("planBlock");
+  if (!box) return;
+  const branch = (title, key, opts, multi) => `
+    <div class="branchlbl">${title}</div>
+    <div class="plrow" data-branch="${key}">
+      ${opts.map(o => `<div class="plopt ${(multi ? planState[key].includes(o) : planState[key] === o) ? "on" : ""}" data-v="${o}">${o}</div>`).join("")}
+    </div>`;
+  box.innerHTML =
+    branch("Если он чекнет", "ifCheck", ["Бет 2/3", "Бет 1/2", "Чек"], false) +
+    branch("Если он поставит", "ifFacing", ["Колл", "Фолд", "Рейз"], false) +
+    branch("Карта меняет план", "cards", ["флеш-карта", "оверкарта", "спарка", "стрит-карта"], true);
+
+  box.querySelectorAll(".plrow").forEach(row => {
+    const key = row.dataset.branch;
+    row.addEventListener("click", (e) => {
+      const opt = e.target.closest(".plopt");
+      if (!opt) return;
+      const v = opt.dataset.v;
+      if (key === "cards") {
+        const i = planState.cards.indexOf(v);
+        if (i >= 0) planState.cards.splice(i, 1); else planState.cards.push(v);
+      } else {
+        planState[key] = planState[key] === v ? "" : v;
+      }
+      renderPlanBlock();
+    });
+  });
+
+  const pInput = document.getElementById("plan");
+  if (pInput) pInput.value = composePlan();
+}
+
 /* ---------- разбор: ошибки по улицам и типам ---------- */
 function computeBreakdown(answers) {
   const streets = { "Флоп": { n: 0, act: 0, goal: 0, plan: 0 }, "Тёрн": { n: 0, act: 0, goal: 0, plan: 0 }, "Ривер": { n: 0, act: 0, goal: 0, plan: 0 } };
@@ -1508,6 +1709,7 @@ document.getElementById("narrow-save").addEventListener("click", () => {
   cloudPush(true);
   document.getElementById("narrow-info").textContent =
     `Сохранено: осталось ${left} комбо из ${base} · отправлено в облако`;
+  if (typeof renderGoalBlock === "function") renderGoalBlock();
 });
 
 document.getElementById("range-close").addEventListener("click", () => {
