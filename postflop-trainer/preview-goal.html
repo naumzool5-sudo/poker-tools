@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b2440">
-<title>Предпросмотр: новый блок цели</title>
+<title>Предпросмотр v2: цель → руки → план</title>
 <style>
   :root { --bg:#1b2440; --panel:#232e4d; --line:#33405f; --text:#e8edf7; --muted:#93a0bd;
           --accent:#3b82f6; --good:#10b981; --bad:#ef4444; --warn:#f59e0b; }
@@ -16,23 +16,25 @@
   .sub { color:var(--muted); font-size:12px; margin-bottom:14px; }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; }
   .label { color:var(--muted); font-size:12px; margin:0 0 8px; }
+  .step-off { opacity:.45; }
+  .step-off .goal-opt, .step-off input, .step-off button { pointer-events:none; }
 
-  /* чекбоксы цели */
-  .goal-row { display:flex; gap:8px; margin-bottom:10px; }
+  .goal-row { display:flex; gap:8px; }
   .goal-opt { flex:1; display:flex; align-items:center; justify-content:center; gap:8px;
-              padding:12px 8px; border:2px solid var(--line); border-radius:10px; background:#18213a;
+              padding:13px 6px; border:2px solid var(--line); border-radius:10px; background:#18213a;
               cursor:pointer; font-weight:600; font-size:14px; user-select:none; }
   .goal-opt input { display:none; }
   .goal-opt .box { width:18px; height:18px; border-radius:5px; border:2px solid #4b5563; background:#0f172a; }
   .goal-opt.on { border-color:var(--accent); background:#1d4ed8; color:#fff; }
   .goal-opt.on .box { border-color:#fff; background:#fff; }
 
-  /* руки */
   .hands-input { display:flex; gap:8px; }
   .hands-input input { flex:1; padding:11px 12px; background:#18213a; color:var(--text);
                        border:1px solid var(--line); border-radius:10px; font-size:16px; }
-  .hands-input button { padding:0 16px; border-radius:10px; border:1px solid var(--accent);
+  .hands-input button { padding:0 15px; border-radius:10px; border:1px solid var(--accent);
                         background:var(--accent); color:#fff; font-weight:700; cursor:pointer; }
+  .ghost { background:#18213a; border:1px solid var(--line); color:var(--text); border-radius:10px;
+           padding:11px 12px; font-weight:600; cursor:pointer; margin-top:8px; width:100%; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
   .chip { display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:999px;
           background:#0f172a; border:1px solid var(--line); font-size:13px; }
@@ -40,82 +42,88 @@
   .chip span { color:#f87171; cursor:pointer; font-weight:700; }
   .empty { color:var(--muted); font-size:12.5px; margin-top:10px; }
 
-  /* план */
-  .plan-row { display:flex; gap:8px; }
-  .plan-opt { flex:1; padding:10px 8px; border:2px solid var(--line); border-radius:10px;
-              background:#18213a; text-align:center; cursor:pointer; font-size:13px; font-weight:600; }
+  .grid { display:none; grid-template-columns:repeat(13, minmax(0,1fr)); gap:2px; margin-top:10px;
+          touch-action:none; user-select:none; }
+  .grid.open { display:grid; }
+  .cell { aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; font-size:7.5px;
+          background:#18213a; border-radius:3px; color:#64748b; font-weight:600; letter-spacing:-.2px; }
+  .cell.on { background:#1d4ed8; color:#fff; }
+
+  .plan-row { display:flex; gap:8px; flex-wrap:wrap; }
+  .plan-opt { flex:1 1 calc(50% - 8px); padding:11px 8px; border:2px solid var(--line); border-radius:10px;
+              background:#18213a; text-align:center; cursor:pointer; font-size:13.5px; font-weight:600; }
   .plan-opt.on { border-color:#10b981; background:#064e3b; color:#d1fae5; }
 
-  .res { font-size:13px; }
+  .res { font-size:13px; margin-top:10px; }
   .ok { color:var(--good); } .no { color:var(--bad); } .warn { color:var(--warn); }
   .hint { color:var(--muted); font-size:12px; }
   .btn { width:100%; padding:13px; border-radius:10px; border:1px solid var(--accent);
-         background:var(--accent); color:#fff; font-weight:700; font-size:15px; margin-top:6px; }
+         background:var(--accent); color:#fff; font-weight:700; font-size:15px; margin-top:10px; }
+  .num { color:#93c5fd; font-weight:700; }
 </style>
 </head>
 <body>
 
-<h1>Предпросмотр: новый блок «Цель»</h1>
-<div class="sub">Это отдельный файл. Основной тренажёр не тронут, пока не скажешь «делай».</div>
+<h1>Предпросмотр v2: цель → руки → план</h1>
+<div class="sub">Шаги открываются по порядку. Основной тренажёр не тронут.</div>
 
 <div class="panel">
-  <div class="label">Цель ставки</div>
-
+  <div class="label">1 · Цель</div>
   <div class="goal-row" id="goalRow">
     <label class="goal-opt"><input type="checkbox" data-v="call"><i class="box"></i>Колл</label>
     <label class="goal-opt"><input type="checkbox" data-v="fold"><i class="box"></i>Фолд</label>
     <label class="goal-opt"><input type="checkbox" data-v="raise"><i class="box"></i>Рейз</label>
   </div>
-
-  <div class="hands-input">
-    <input type="text" id="handsInput" placeholder="">
-    <button id="addHands">+</button>
-  </div>
-  <div class="chips" id="chips"></div>
-
-  <button class="btn" id="check">Проверить (демо)</button>
-  <div class="res" id="res"></div>
 </div>
 
-<div class="panel">
-  <div class="label">План на следующую улицу</div>
+<div class="panel step-off" id="handsStep">
+  <div class="label">2 · Руки, которые хочешь видеть</div>
+  <div class="hands-input">
+    <input type="text" id="handsInput" autocomplete="off">
+    <button id="addHands">+</button>
+  </div>
+  <button class="ghost" id="toggleGrid">Сетка 13×13 — выбрать тапом</button>
+  <div class="grid" id="grid"></div>
+  <div class="chips" id="chips"></div>
+</div>
+
+<div class="panel step-off" id="planStep">
+  <div class="label">3 · План на следующую улицу</div>
   <div class="plan-row" id="planRow">
     <div class="plan-opt" data-v="check">Чек</div>
     <div class="plan-opt" data-v="bet">Бет</div>
     <div class="plan-opt" data-v="fold">Фолд</div>
-    <div class="plan-opt" data-v="see">Решу по карте</div>
+    <div class="plan-opt" data-v="see">По карте</div>
   </div>
-</div>
-
-<div class="panel hint">
-  Как будет проверяться: нужно отметить хотя бы одну цель и вписать хотя бы одну руку.
-  «Колл» + руки = вэлью; «Фолд» + руки = блеф или отказ; «Рейз» + руки = давление.
-  Пустые руки или цель без рук не засчитываются — вместо подсказок текст просто не принимается.
+  <button class="btn" id="check">Проверить (демо)</button>
+  <div class="res" id="res"></div>
 </div>
 
 <script>
+const RANKS = "AKQJT98765432";
 const goalRow = document.getElementById("goalRow");
 const planRow = document.getElementById("planRow");
 const chipsBox = document.getElementById("chips");
 const handsInput = document.getElementById("handsInput");
+const grid = document.getElementById("grid");
+const handsStep = document.getElementById("handsStep");
+const planStep = document.getElementById("planStep");
 const res = document.getElementById("res");
 
 let hands = [];
 
+/* --- шаг 1: цель открывает руки --- */
 goalRow.addEventListener("click", (e) => {
   const opt = e.target.closest(".goal-opt");
   if (!opt) return;
   opt.classList.toggle("on");
-  const cb = opt.querySelector("input");
-  cb.checked = opt.classList.contains("on");
-});
-planRow.addEventListener("click", (e) => {
-  const opt = e.target.closest(".plan-opt");
-  if (!opt) return;
-  planRow.querySelectorAll(".plan-opt").forEach(x => x.classList.remove("on"));
-  opt.classList.add("on");
+  opt.querySelector("input").checked = opt.classList.contains("on");
+  const any = goalRow.querySelectorAll(".goal-opt.on").length > 0;
+  handsStep.classList.toggle("step-off", !any);
+  if (!any) planStep.classList.add("step-off");
 });
 
+/* --- шаг 2: руки --- */
 function renderChips() {
   if (!hands.length) {
     chipsBox.innerHTML = '<div class="empty">Руки пока не добавлены</div>';
@@ -126,36 +134,94 @@ function renderChips() {
   chipsBox.querySelectorAll("span").forEach(s => s.addEventListener("click", () => {
     hands.splice(Number(s.dataset.i), 1);
     renderChips();
+    syncGrid();
   }));
+  planStep.classList.toggle("step-off", hands.length === 0);
 }
 
-document.getElementById("addHands").addEventListener("click", () => {
-  const parts = handsInput.value.split(/[,\s]+/).map(x => x.trim()).filter(Boolean);
-  parts.forEach(p => { if (!hands.includes(p)) hands.push(p); });
+function addFromText(text) {
+  const parts = text.split(/[,\s]+/).map(x => x.trim()).filter(Boolean);
+  let added = 0;
+  parts.forEach(p => { if (!hands.includes(p)) { hands.push(p); added++; } });
   handsInput.value = "";
-  renderChips();
-});
+  if (added) { renderChips(); syncGrid(); }
+  return added;
+}
+
+document.getElementById("addHands").addEventListener("click", () => addFromText(handsInput.value));
 handsInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") { e.preventDefault(); document.getElementById("addHands").click(); }
+  if (e.key === "Enter") { e.preventDefault(); addFromText(handsInput.value); }
+});
+handsInput.addEventListener("paste", () => {
+  setTimeout(() => addFromText(handsInput.value), 10);
+});
+handsInput.addEventListener("blur", () => {
+  if (handsInput.value.trim()) addFromText(handsInput.value);
+});
+
+/* --- сетка --- */
+function cellHand(i, j) {
+  const r1 = RANKS[i], r2 = RANKS[j];
+  if (i === j) return r1 + r1;
+  if (i < j) return r1 + r2 + "s";
+  return r2 + r1 + "o";
+}
+
+grid.innerHTML = (() => {
+  const out = [];
+  for (let i = 0; i < 13; i++) for (let j = 0; j < 13; j++) {
+    const h = cellHand(i, j);
+    out.push(`<div class="cell" data-h="${h}">${h}</div>`);
+  }
+  return out.join("");
+})();
+
+function syncGrid() {
+  grid.querySelectorAll(".cell").forEach(c =>
+    c.classList.toggle("on", hands.includes(c.dataset.h)));
+}
+
+grid.addEventListener("click", (e) => {
+  const c = e.target.closest(".cell");
+  if (!c) return;
+  const h = c.dataset.h;
+  const k = hands.indexOf(h);
+  if (k >= 0) hands.splice(k, 1); else hands.push(h);
+  renderChips();
+  syncGrid();
+});
+
+document.getElementById("toggleGrid").addEventListener("click", () => {
+  grid.classList.toggle("open");
+  syncGrid();
+});
+
+/* --- шаг 3: план --- */
+planRow.addEventListener("click", (e) => {
+  const opt = e.target.closest(".plan-opt");
+  if (!opt) return;
+  planRow.querySelectorAll(".plan-opt").forEach(x => x.classList.remove("on"));
+  opt.classList.add("on");
 });
 
 document.getElementById("check").addEventListener("click", () => {
   const goals = [...goalRow.querySelectorAll(".goal-opt.on")].map(x => x.querySelector("input").dataset.v);
-  const plan = (planRow.querySelector(".plan-opt.on") || {}).dataset ? planRow.querySelector(".plan-opt.on").dataset.v : null;
-
+  const plan = planRow.querySelector(".plan-opt.on");
   const lines = [];
-  if (!goals.length) lines.push('<span class="no">❌ цель не отмечена</span>');
-  else lines.push('<span class="ok">✅ цель: ' + goals.join(" + ") + '</span>');
 
-  if (!hands.length) lines.push('<span class="no">❌ руки не вписаны</span>');
-  else lines.push('<span class="ok">✅ руки: ' + hands.length + '</span>');
+  lines.push(goals.length
+    ? `<span class="ok">✅ цель: ${goals.join(" + ")}</span>`
+    : '<span class="no">❌ цель не отмечена</span>');
+  lines.push(hands.length
+    ? `<span class="ok">✅ руки: <span class="num">${hands.length}</span> — ${hands.join(", ")}</span>`
+    : '<span class="no">❌ руки не выбраны</span>');
+  lines.push(plan
+    ? `<span class="ok">✅ план: ${plan.dataset.v}</span>`
+    : '<span class="no">❌ план не выбран</span>');
 
-  if (!plan) lines.push('<span class="no">❌ план не выбран</span>');
-  else lines.push('<span class="ok">✅ план: ' + plan + '</span>');
-
-  const both = goals.includes("call") && goals.includes("fold");
-  if (both) lines.push('<span class="warn">⚠️ «колл» и «фолд» вместе — какую руку ты хочешь видеть в колле, а какую в фолде?</span>');
-
+  if (goals.includes("call") && goals.includes("fold")) {
+    lines.push('<span class="warn">⚠️ «колл» и «фолд» вместе: укажи, какую руку ждёшь в колле, а какую — в фолде</span>');
+  }
   res.innerHTML = lines.join("<br>");
 });
 
