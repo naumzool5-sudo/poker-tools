@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-11 · плашки в каждом блоке, руки не пересекаются</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-12 · проверка по выбранным рукам</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1043,13 +1043,24 @@ function check() {
   const plan = document.getElementById("plan").value;
   const v = document.getElementById("verdict");
 
+  /* structuredVerdict: судим по выбранным рукам и ветвям плана */
   const hasCorrect = !!(s.correct && s.correct.trim());
-  const userPurpose = detectPurpose(goal);
+  const nCall = goalState.call.on ? goalState.call.hands.length : 0;
+  const nFold = goalState.fold.on ? goalState.fold.hands.length : 0;
+  const nRaise = goalState.raise.on ? goalState.raise.hands.length : 0;
+  const totalHands = nCall + nFold + nRaise;
+
+  const userPurpose = (nCall && nFold) ? "value+denial"
+                    : nCall ? "value"
+                    : nFold ? "bluff"
+                    : nRaise ? "pressure" : "none";
   const refPurpose = detectPurpose(s.goal || "");
-  const purposeMatch = (refPurpose === "none" || userPurpose === "none") ? null : (userPurpose === refPurpose);
+  const purposeMatch = (refPurpose === "none" || userPurpose === "none") ? null
+                     : (refPurpose === "value" ? nCall > 0 : (nFold > 0 || nRaise > 0));
+
   const actOk = hasCorrect ? (selected === s.correct) : null;
-  const gOk = goalIsNamed(goal);
-  const pOk = planIsNamed(plan);
+  const gOk = totalHands > 0;
+  const pOk = !!(planState.ifCheck && planState.ifFacing);
 
   answered = true;
   answeredSet.add(idx);
@@ -1085,12 +1096,10 @@ function check() {
     <div style="margin-bottom:10px;">
       <span class="${actOk === null ? 'mid' : (actOk ? 'ok' : 'no')}">${actOk === null ? '⚠️ эталон не задан — действие не оцениваю' : (actOk ? '✅ действие верное' : '❌ действие: эталон — ' + s.correct)}</span>
       <span style="color:var(--muted);"> · </span>
-      <span class="${gOk ? 'ok' : 'mid'}">${gOk ? '✅ цель названа' : '⚠️ цель не названа'}</span>
-      ${purposeMatch === null ? "" : `<span class="${purposeMatch ? 'ok' : 'no'}">${purposeMatch ? '✅ цель совпала с эталоном' : '❌ цель не совпала с эталоном (эталон: ' + (refPurpose === 'value' ? 'вэлью' : 'блеф') + ')'}</span>`}
-      ${userPurpose === 'air-fold' ? '<span class="no">❌ «фолд от воздуха» целью быть не может</span>' : ''}
-      ${userPurpose === 'mixed' ? '<span class="no">❌ две несовместимые цели (вэлью и блеф)</span>' : ''}
+      <span class="${gOk ? 'ok' : 'no'}">${gOk ? `✅ цель размечена: колл ${nCall} · фолд ${nFold} · рейз ${nRaise}` : '❌ цель не размечена — отметь руки в действиях'}</span>
+      ${purposeMatch === null ? "" : `<span class="${purposeMatch ? 'ok' : 'no'}">${purposeMatch ? '✅ совпало с эталоном' : '❌ не совпало с эталоном (' + (refPurpose === 'value' ? 'эталон: хочет колл' : 'эталон: хочет фолд') + ')'}</span>`}
       <span style="color:var(--muted);"> · </span>
-      <span class="${pOk ? 'ok' : 'mid'}">${pOk ? '✅ план назван' : '⚠️ план не назван'}</span>
+      <span class="${pOk ? 'ok' : 'mid'}">${pOk ? `✅ план: на чек — ${planState.ifCheck}, на бет — ${planState.ifFacing}` : `⚠️ план неполный: ${planState.ifCheck ? 'на чек — ' + planState.ifCheck : 'нет реакции на чек'}; ${planState.ifFacing ? 'на бет — ' + planState.ifFacing : 'нет реакции на бет'}`}</span>
     </div>
     <div style="background:#18213a; border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:10px;">
       <div style="margin-bottom:6px;"><b>Цель эталона:</b> ${s.goal}</div>
