@@ -244,6 +244,13 @@
       <button class="primary" id="narrow-save" style="flex:1;">Сохранить сужение</button>
       <button class="plain" id="narrow-reset" style="flex:0 0 auto;">Вернуть всё</button>
     </div>
+    <label style="margin-top:8px;">Зачем сузил (кратко)</label>
+    <select id="narrow-purpose" style="width:100%; padding:9px; border-radius:9px; background:#18213a; color:var(--text); border:1px solid var(--line); font-size:14px;">
+      <option value="line">По линии: так он играет флоп</option>
+      <option value="value">Оставил только руки, которые платят</option>
+      <option value="bluff">Оставил дро и блефы</option>
+      <option value="fold">Убрал всё, что бьёт меня</option>
+    </select>
     <div id="narrow-info" class="score" style="margin-top:6px;"></div>
     <p id="range-caveat" class="score" style="margin-top:8px; color:#94a3b8;">
       Это диапазон открытия. Если в этой раздаче он лимпил, коллил или 3-бетил — используй его как ориентир, а не как факт.
@@ -359,16 +366,35 @@ function cardHtml(card) {
 function boardHtml(board) { return board.split(" ").map(cardHtml).join(""); }
 function normalize(s) { return (s || "").toLowerCase().replace(/\s+/g, " ").trim(); }
 
-function goalIsNamed(text) {
+const HAND_RE = /\b([akqjt2-9]{2}[so]?)\b/;
+const CLASS_WORDS = ["пара", "две пары", "сет", "стрит", "флеш", "дро", "гатшот", "оверпара",
+                     "топ-пара", "туз", "король", "дама", "валет", "десятка"];
+const VALUE_RE = /(колл|заплат|вэлью|хуже|добор)/;
+const BLUFF_RE = /(фолд|выбить|сфолд|давлен)/;
+const AIR_RE = /воздух/;
+
+/* detectPurpose: value / bluff / mixed / none / air-fold (запрещённый) */
+function detectPurpose(text) {
   const t = normalize(text);
-  if (t.length < 12) return false;
-  const hasIntent = ["колл", "фолд", "выбить", "заплат", "хуже", "лучше", "вэлью", "сфолд"].some(k => t.includes(k));
-  if (!hasIntent) return false;
-  // должен быть назван класс рук: конкретные карты (Qx, T9s, JJ) или слова-классы
-  const handToken = /\b([akqjt2-9]{2}[so]?)\b/.test(t);
-  const className = ["пара", "две пары", "сет", "дро", "оверпара", "топ-пара", "туз", "король", "дама", "валет",
-                     "флеш", "стрит", "гатшот", "оесд", "o esd"].some(k => t.includes(k));
-  return handToken || className;
+  const value = VALUE_RE.test(t);
+  const bluff = BLUFF_RE.test(t);
+  if (AIR_RE.test(t) && bluff) return "air-fold";
+  if (value && bluff) return "mixed";
+  if (value) return "value";
+  if (bluff) return "bluff";
+  return "none";
+}
+
+function namesHand(text) {
+  const t = normalize(text);
+  return HAND_RE.test(t) || CLASS_WORDS.some(k => t.includes(k));
+}
+
+function goalIsNamed(text) {
+  if (normalize(text).length < 12) return false;
+  if (!namesHand(text)) return false;
+  const p = detectPurpose(text);
+  return p === "value" || p === "bluff";
 }
 
 function planIsNamed(text) {
@@ -945,6 +971,9 @@ function check() {
   const v = document.getElementById("verdict");
 
   const hasCorrect = !!(s.correct && s.correct.trim());
+  const userPurpose = detectPurpose(goal);
+  const refPurpose = detectPurpose(s.goal || "");
+  const purposeMatch = (refPurpose === "none" || userPurpose === "none") ? null : (userPurpose === refPurpose);
   const actOk = hasCorrect ? (selected === s.correct) : null;
   const gOk = goalIsNamed(goal);
   const pOk = planIsNamed(plan);
@@ -967,6 +996,8 @@ function check() {
     correct: s.correct || "",
     actOk: actOk === null ? null : actOk,
     goal: goal,
+    purpose: userPurpose,
+    purposeMatch: purposeMatch,
     goalOk: gOk,
     plan: plan,
     planOk: pOk
@@ -980,6 +1011,9 @@ function check() {
       <span class="${actOk === null ? 'mid' : (actOk ? 'ok' : 'no')}">${actOk === null ? '⚠️ эталон не задан — действие не оцениваю' : (actOk ? '✅ действие верное' : '❌ действие: эталон — ' + s.correct)}</span>
       <span style="color:var(--muted);"> · </span>
       <span class="${gOk ? 'ok' : 'mid'}">${gOk ? '✅ цель названа' : '⚠️ цель не названа'}</span>
+      ${purposeMatch === null ? "" : `<span class="${purposeMatch ? 'ok' : 'no'}">${purposeMatch ? '✅ цель совпала с эталоном' : '❌ цель не совпала с эталоном (эталон: ' + (refPurpose === 'value' ? 'вэлью' : 'блеф') + ')'}</span>`}
+      ${userPurpose === 'air-fold' ? '<span class="no">❌ «фолд от воздуха» целью быть не может</span>' : ''}
+      ${userPurpose === 'mixed' ? '<span class="no">❌ две несовместимые цели (вэлью и блеф)</span>' : ''}
       <span style="color:var(--muted);"> · </span>
       <span class="${pOk ? 'ok' : 'mid'}">${pOk ? '✅ план назван' : '⚠️ план не назван'}</span>
     </div>
@@ -1464,7 +1498,9 @@ document.getElementById("narrow-save").addEventListener("click", () => {
     baseCombos: base,
     leftCombos: left,
     kept: [...rs.kept],
-    removed: [...rs.removed]
+    removed: [...rs.removed],
+    boardSuits: (spot.board || "").split(/\s+/).filter(Boolean),
+    purpose: (document.getElementById("narrow-purpose") || {}).value || ""
   });
   if (state.narrowed.length > 200) state.narrowed = state.narrowed.slice(-200);
 
