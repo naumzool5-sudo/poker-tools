@@ -94,10 +94,12 @@
   .act-num { margin-left:auto; color:var(--muted); font-size:11.5px; }
   .act-body2 { display:none; margin-top:8px; }
   .act-box2.on .act-body2 { display:block; }
-  .g-grid { display:grid; grid-template-columns:repeat(13, minmax(0,1fr)); gap:2px;
+  /* goal-compact: сетка цели компактная */
+  .g-grid { display:grid; grid-template-columns:repeat(13, minmax(0,1fr)); gap:1.5px;
+            width:100%; max-width:340px; margin:0 auto;
             touch-action:none; user-select:none; -webkit-user-select:none; }
-  .g-cell { aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; font-size:7px;
-            background:#0f172a; border-radius:3px; color:#3f4a63; font-weight:600; letter-spacing:-.2px; }
+  .g-cell { aspect-ratio:1/1; min-width:0; overflow:hidden; display:flex; align-items:center; justify-content:center;
+            font-size:6.5px; background:#0f172a; border-radius:2px; color:#3f4a63; font-weight:600; letter-spacing:-.3px; }
   .g-cell.his { background:#3b2a63; color:#c4b5fd; }
   .g-cell.sel { background:#1d4ed8; color:#fff; }
   .g-cell.blocked { opacity:.3; }
@@ -161,7 +163,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-5 · единый формат истории</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-6 · компактная сетка цели</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1567,7 +1569,16 @@ function renderGoalBlock() {
   }
 
   const dead = boardDead(spot.board || "");
-  box.innerHTML = GOAL_ACTIONS.map(a => {
+  const heroPos = spot.position || "";
+  const villain = (spot.villains && spot.villains[0]) || "соперник";
+  const boardTxt = spot.board || "";
+  const headInfo = `<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; font-size:12.5px;">
+      <span style="background:#0f172a; border:1px solid var(--line); border-radius:999px; padding:3px 9px;">ты ${heroPos}</span>
+      <span style="background:#3b2a63; border:1px solid #6d28d9; border-radius:999px; padding:3px 9px; color:#ddd6fe;">он ${villain}</span>
+      <span style="background:#0f172a; border:1px solid var(--line); border-radius:999px; padding:3px 9px;">${boardTxt}</span>
+    </div>`;
+
+  box.innerHTML = headInfo + GOAL_ACTIONS.map(a => {
     const st = goalState[a.key];
     const cells = [];
     for (let i = 0; i < 13; i++) for (let j = 0; j < 13; j++) {
