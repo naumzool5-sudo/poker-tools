@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-15 · фикс лимп-диапазона</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-16 · лимп-пот: разметка по линии</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1536,10 +1536,8 @@ function isLimpPot(spot) {
 
 function hisRangeForSpot(spot) {
   if (isLimpPot(spot)) {
-    const hands = limpRange();
-    const dead = boardDead(spot.board || "");
-    const combos = hands.reduce((sum, h) => sum + handCombos(h, dead), 0);
-    return { hands: hands, combos: combos, note: "лимп-пот, диапазон приблизительный" };
+    /* limpFree: диапазона нет — разметка по линии */
+    return { free: true, note: "лимп-пот: диапазон широкий и случайный" };
   }
   const villain = (spot.villains && spot.villains[0]) || "";
   const rec = (state.narrowed || []).filter(n =>
@@ -1654,10 +1652,11 @@ function renderGoalBlock() {
   box.innerHTML = headInfo + GOAL_ACTIONS.map(a => {
     const st = goalState[a.key];
     const others = handsOfOthers(a.key);
+    const free = !!his.free;
     const cells = [];
     for (let i = 0; i < 13; i++) for (let j = 0; j < 13; j++) {
       const h = goalCellHand(i, j);
-      const inHis = his.hands.includes(h);
+      const inHis = free ? true : his.hands.includes(h);
       const sel = st.hands.includes(h);
       const taken = others.has(h);
       const cls = !inHis ? "blocked" : (sel ? "sel" : (taken ? "taken" : "his"));
@@ -1676,8 +1675,9 @@ function renderGoalBlock() {
       </div>
     </div>`;
   }).join("") +
-  `<div class="gnote">В его спектре: ${his.hands.length} рук · ${his.combos} комбо (${his.note}). Не разложено: ${Math.max(0, his.hands.length - new Set([...goalState.call.hands, ...goalState.fold.hands, ...goalState.raise.hands]).size)} рук.` +
-  (isLimpPot(spot) ? " Он вошёл лимпом — диапазона открытия здесь нет, сужать нечего." : "") + `</div>`;
+  (his.free
+    ? `<div class="gnote">Он вошёл лимпом — диапазона открытия нет, сужать нечего. Размечай руки по линии: сколько отдал в колл (${goalState.call.hands.length}), сколько в фолд (${goalState.fold.hands.length}), сколько в рейз (${goalState.raise.hands.length}).</div>`
+    : `<div class="gnote">В его спектре: ${his.hands.length} рук · ${his.combos} комбо (${his.note}). Не разложено: ${Math.max(0, his.hands.length - new Set([...goalState.call.hands, ...goalState.fold.hands, ...goalState.raise.hands]).size)} рук.</div>`);
 
   box.querySelectorAll(".act-head2").forEach(h => {
     h.addEventListener("click", () => {
