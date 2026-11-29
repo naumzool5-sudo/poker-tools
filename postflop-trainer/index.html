@@ -361,8 +361,14 @@ function normalize(s) { return (s || "").toLowerCase().replace(/\s+/g, " ").trim
 
 function goalIsNamed(text) {
   const t = normalize(text);
-  if (t.length < 8) return false;
-  return ["колл", "фолд", "выбить", "заплат", "хуже", "лучше", "дро", "вэлью", "сфолд"].some(k => t.includes(k));
+  if (t.length < 12) return false;
+  const hasIntent = ["колл", "фолд", "выбить", "заплат", "хуже", "лучше", "вэлью", "сфолд"].some(k => t.includes(k));
+  if (!hasIntent) return false;
+  // должен быть назван класс рук: конкретные карты (Qx, T9s, JJ) или слова-классы
+  const handToken = /\b([akqjt2-9]{2}[so]?)\b/.test(t);
+  const className = ["пара", "две пары", "сет", "дро", "оверпара", "топ-пара", "туз", "король", "дама", "валет",
+                     "флеш", "стрит", "гатшот", "оесд", "o esd"].some(k => t.includes(k));
+  return handToken || className;
 }
 
 function planIsNamed(text) {
@@ -549,20 +555,55 @@ function gridCells(entry) {
 
 let narrowState = null;
 
-function handCombos(hand) {
-  if (hand.length === 2) return 6;
-  if (hand.endsWith("s")) return 4;
-  return 12;
+/* combosWithBoard: считаем комбо с учётом карт борда */
+const RANK_ORDER = "AKQJT98765432";
+const SUITS = ["s", "h", "d", "c"];
+
+function boardDead(board) {
+  // множество "ранг+масть" для карт борда
+  const dead = new Set();
+  (board || "").split(/\s+/).filter(Boolean).forEach(c => {
+    if (c.length >= 2) dead.add(c[0] + c[1].toLowerCase());
+  });
+  return dead;
 }
 
-function combosOf(setObj, removed) {
+function handCombos(hand, dead) {
+  const bd = dead || new Set();
+  let combos = 0;
+
+  if (hand.length === 2) {
+    const r = hand[0];
+    const alive = SUITS.filter(su => !bd.has(r + su)).length;
+    return alive >= 2 ? (alive * (alive - 1)) / 2 : 0;
+  }
+
+  const r1 = hand[0], r2 = hand[1];
+  const suited = hand.endsWith("s");
+  if (suited) {
+    for (const su of SUITS) {
+      if (!bd.has(r1 + su) && !bd.has(r2 + su)) combos++;
+    }
+  } else {
+    for (const su1 of SUITS) {
+      for (const su2 of SUITS) {
+        if (su1 === su2) continue;
+        if (bd.has(r1 + su1) || bd.has(r2 + su2)) continue;
+        combos++;
+      }
+    }
+  }
+  return combos;
+}
+
+function combosOf(setObj, removed, dead) {
   let total = 0;
-  setObj.forEach(h => { if (!removed.has(h)) total += handCombos(h); });
+  setObj.forEach(h => { if (!removed.has(h)) total += handCombos(h, dead); });
   return total;
 }
 
-function totalCombos(entry) {
-  return combosOf(entry.three, new Set()) + combosOf(entry.call, new Set());
+function totalCombos(entry, dead) {
+  return combosOf(entry.three, new Set(), dead) + combosOf(entry.call, new Set(), dead);
 }
 
 /* narrow-simple: один режим сужения */
@@ -599,9 +640,10 @@ function renderNarrowGrid() {
   }
   box.innerHTML = cells.join("");
 
-  const base = totalCombos(entry);
+  const dead = boardDead((narrowState.spot || {}).board || "");
+  const base = totalCombos(entry, dead);
   const res2 = narrowResultSets();
-  const left = combosOf(new Set(res2.kept), new Set());
+  const left = combosOf(new Set(res2.kept), new Set(), dead);
   const mainLabel = entry.kind === "rfi" ? "рейз" : (entry.kind === "bb" ? "3-бет" : "3-бет");
   document.getElementById("range-legend").textContent =
     (entry.three.size ? mainLabel + ": " + entry.three.size + " рук" : "") +
@@ -921,6 +963,7 @@ function check() {
     hole: s.hole,
     position: s.position,
     action: selected || "",
+    hist: s.hist || "",
     correct: s.correct || "",
     actOk: actOk === null ? null : actOk,
     goal: goal,
@@ -1404,10 +1447,11 @@ document.getElementById("narrow-reset").addEventListener("click", () => {
 document.getElementById("narrow-save").addEventListener("click", () => {
   if (!narrowState) return;
   const e = narrowState.entry;
-  const base = totalCombos(e);
-  const rs = narrowResultSets();
-  const left = combosOf(rs.kept, new Set());
   const spot = narrowState.spot || {};
+  const dead = boardDead(spot.board || "");
+  const base = totalCombos(e, dead);
+  const rs = narrowResultSets();
+  const left = combosOf(rs.kept, new Set(), dead);
 
   state.narrowed.push({
     at: new Date().toISOString(),
