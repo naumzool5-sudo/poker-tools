@@ -241,6 +241,11 @@
       <button class="plain" id="narrow-btn" style="flex:1;">✂️ Сузить по его линии</button>
       <button class="primary hidden" id="narrow-save" style="flex:1;">Сохранить сужение</button>
     </div>
+    <div id="narrow-mode" class="btns hidden" style="margin-top:8px;">
+      <button class="plain" id="mode-remove" style="flex:1;">🚫 Убираю руки</button>
+      <button class="plain" id="mode-keep" style="flex:1;">✅ Оставляю только эти</button>
+      <button class="plain" id="narrow-reset" style="flex:0 0 auto;">Сброс</button>
+    </div>
     <div id="narrow-info" class="score" style="margin-top:6px;"></div>
   </div>
 </div>
@@ -559,6 +564,25 @@ function totalCombos(entry) {
   return combosOf(entry.three, new Set()) + combosOf(entry.call, new Set());
 }
 
+function narrowHintText() {
+  return narrowState.mode === "keep"
+    ? "Режим: оставляю ТОЛЬКО отмеченные руки. Всё остальное — серая зона."
+    : "Режим: отмечаю руки, которые выкидываю. Всё остальное остаётся в диапазоне.";
+}
+
+function narrowResultSets() {
+  const e = narrowState.entry;
+  const base = new Set([...e.three, ...e.call]);
+  if (narrowState.mode === "keep") {
+    const kept = new Set(narrowState.marked);
+    const removed = [...base].filter(h => !kept.has(h));
+    return { kept, removed };
+  }
+  const removed = new Set(narrowState.marked);
+  const kept = new Set([...base].filter(h => !removed.has(h)));
+  return { kept, removed };
+}
+
 function renderNarrowGrid() {
   const box = document.getElementById("range-grid");
   if (!box || !narrowState) return;
@@ -574,26 +598,30 @@ function renderNarrowGrid() {
       let st = "";
       if (entry.three.has(hand)) st = "st-three";
       else if (entry.call.has(hand)) st = "st-call";
-      if (narrowState.removed.has(hand)) st += " cut";
+      const res = narrowResultSets();
+      if (res.removed.has(hand)) st += " cut";
       cells.push(`<div class="pc ${cls} ${st}" data-hand="${hand}">${hand}</div>`);
     }
   }
   box.innerHTML = cells.join("");
 
   const base = totalCombos(entry);
-  const left = combosOf(entry.three, narrowState.removed) + combosOf(entry.call, narrowState.removed);
+  const res2 = narrowResultSets();
+  const left = combosOf(new Set(res2.kept), new Set());
   document.getElementById("range-legend").textContent =
     (entry.three.size ? "3-бет/рейз: " + entry.three.size + " рук" : "") +
     (entry.call.size ? " · колл: " + entry.call.size + " рук" : "");
-  document.getElementById("narrow-info").textContent =
-    `Комбо: было ${base} → осталось ${left}` +
-    (narrowState.removed.size ? ` · выкинуто рук: ${narrowState.removed.size}` : "");
+  document.getElementById("narrow-info").innerHTML =
+    `<div style="color:#93c5fd; margin-bottom:4px;">${narrowHintText()}</div>` +
+    `Комбо в его диапазоне: <b>${base}</b> → после сужения: <b>${left}</b>` +
+    ` · отмечено рук: <b>${narrowState.marked.size}</b>`;
 
+  const baseSet = new Set([...entry.three, ...entry.call]);
   box.querySelectorAll(".pc").forEach(cell => cell.addEventListener("click", () => {
     const h = cell.dataset.hand;
-    if (!entry.three.has(h) && !entry.call.has(h)) return;
-    if (narrowState.removed.has(h)) narrowState.removed.delete(h);
-    else narrowState.removed.add(h);
+    if (!baseSet.has(h)) return;
+    if (narrowState.marked.has(h)) narrowState.marked.delete(h);
+    else narrowState.marked.add(h);
     renderNarrowGrid();
   }));
 }
@@ -624,7 +652,7 @@ function openRangeModal(pos, spotIdx) {
     `<button class="range-tab" data-tab="${i}">${e.label}</button>`).join("");
 
   const draw = (i) => {
-    narrowState = { entry: list[i], removed: new Set(), spot: spot, pos: pos };
+    narrowState = { entry: list[i], marked: new Set(), mode: "remove", spot: spot, pos: pos };
     renderNarrowGrid();
     document.querySelectorAll(".range-tab").forEach((b, k) => b.classList.toggle("active", k === i));
     document.getElementById("narrow-btn").disabled = false;
@@ -1328,17 +1356,51 @@ bootQuiz();
 initListToggle();
 initAddPanel();
 
+function syncModeButtons() {
+  const mode = narrowState ? narrowState.mode : "remove";
+  const a = document.getElementById("mode-remove");
+  const b = document.getElementById("mode-keep");
+  a.style.borderColor = mode === "remove" ? "#3b82f6" : "var(--line)";
+  a.style.color = mode === "remove" ? "#93c5fd" : "var(--text)";
+  b.style.borderColor = mode === "keep" ? "#10b981" : "var(--line)";
+  b.style.color = mode === "keep" ? "#6ee7b7" : "var(--text)";
+}
+
 document.getElementById("narrow-btn").addEventListener("click", () => {
   if (!narrowState) return;
   document.getElementById("narrow-btn").classList.add("hidden");
   document.getElementById("narrow-save").classList.remove("hidden");
+  document.getElementById("narrow-mode").classList.remove("hidden");
+  syncModeButtons();
+  renderNarrowGrid();
+});
+
+document.getElementById("mode-remove").addEventListener("click", () => {
+  if (!narrowState) return;
+  narrowState.mode = "remove";
+  syncModeButtons();
+  renderNarrowGrid();
+});
+
+document.getElementById("mode-keep").addEventListener("click", () => {
+  if (!narrowState) return;
+  narrowState.mode = "keep";
+  syncModeButtons();
+  renderNarrowGrid();
+});
+
+document.getElementById("narrow-reset").addEventListener("click", () => {
+  if (!narrowState) return;
+  narrowState.marked = new Set();
+  renderNarrowGrid();
 });
 
 document.getElementById("narrow-save").addEventListener("click", () => {
   if (!narrowState) return;
   const e = narrowState.entry;
   const base = totalCombos(e);
-  const left = combosOf(e.three, narrowState.removed) + combosOf(e.call, narrowState.removed);
+  const rs = narrowResultSets();
+  const left = combosOf(rs.kept, new Set());
   const spot = narrowState.spot || {};
 
   state.narrowed.push({
@@ -1351,7 +1413,9 @@ document.getElementById("narrow-save").addEventListener("click", () => {
     rangeLabel: e.label,
     baseCombos: base,
     leftCombos: left,
-    removed: [...narrowState.removed]
+    kept: [...rs.kept],
+    removed: [...rs.removed],
+    mode: narrowState.mode
   });
   if (state.narrowed.length > 200) state.narrowed = state.narrowed.slice(-200);
 
