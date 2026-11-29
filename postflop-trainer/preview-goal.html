@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b2440">
-<title>Предпросмотр v5: цель по действиям + нотация и сетка</title>
+<title>Предпросмотр v6: его спектр → моя цель</title>
 <style>
   :root { --bg:#1b2440; --panel:#232e4d; --line:#33405f; --text:#e8edf7; --muted:#93a0bd;
-          --accent:#3b82f6; --good:#10b981; --bad:#ef4444; --warn:#f59e0b; }
+          --accent:#3b82f6; --good:#10b981; --bad:#ef4444; --warn:#f59e0b; --his:#7c3aed; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body { margin:0; background:var(--bg); color:var(--text);
          font:15px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;
@@ -16,6 +16,17 @@
   .sub { color:var(--muted); font-size:12px; margin-bottom:14px; }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; }
   .label { color:var(--muted); font-size:12px; margin:0 0 10px; }
+
+  .grid { display:grid; grid-template-columns:repeat(13, minmax(0,1fr)); gap:2px;
+          touch-action:none; user-select:none; -webkit-user-select:none; }
+  .cell { aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; font-size:7.5px;
+          background:#18213a; border-radius:3px; color:#475569; font-weight:600; letter-spacing:-.2px; }
+  .cell.his { background:#3b2a63; color:#c4b5fd; }
+  .cell.sel { background:#1d4ed8; color:#fff; }
+  .cell.blocked { opacity:.35; }
+
+  .counter { font-size:13px; color:var(--muted); margin-top:8px; }
+  .counter b { color:#c4b5fd; }
 
   .act { border:2px solid var(--line); border-radius:12px; padding:10px; margin-bottom:10px; background:#18213a; }
   .act.on { border-color:var(--accent); background:#1b2a52; }
@@ -27,14 +38,7 @@
   .act-count { margin-left:auto; color:var(--muted); font-size:12px; }
   .act-body { margin-top:10px; display:none; }
   .act.on .act-body { display:block; }
-
-  .row { display:flex; gap:8px; }
-  .row input { flex:1; min-width:0; padding:11px 12px; background:#0f172a; color:var(--text);
-               border:1px solid var(--line); border-radius:10px; font-size:16px; }
-  .row button { width:44px; border-radius:10px; border:1px solid var(--accent); background:var(--accent);
-                color:#fff; font-weight:700; font-size:18px; cursor:pointer; }
-  .ghost { margin-top:8px; width:100%; padding:10px; border-radius:10px; background:#0f172a;
-           border:1px solid var(--line); color:var(--text); font-weight:600; cursor:pointer; font-size:13.5px; }
+  .hint { color:var(--muted); font-size:12px; margin:6px 0; }
 
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
   .chip { display:inline-flex; align-items:center; gap:6px; padding:5px 9px; border-radius:999px;
@@ -42,13 +46,6 @@
   .chip b { color:#93c5fd; font-weight:600; }
   .chip span { color:#f87171; cursor:pointer; font-weight:700; }
   .empty { color:var(--muted); font-size:12px; margin-top:8px; }
-
-  .grid { display:none; grid-template-columns:repeat(13, minmax(0,1fr)); gap:2px; margin-top:8px;
-          touch-action:none; user-select:none; }
-  .grid.open { display:grid; }
-  .cell { aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; font-size:7.5px;
-          background:#18213a; border-radius:3px; color:#64748b; font-weight:600; letter-spacing:-.2px; }
-  .cell.on { background:#1d4ed8; color:#fff; }
 
   .branch { margin-bottom:10px; }
   .branch-title { font-size:13px; color:#c7d2fe; font-weight:600; margin-bottom:6px; }
@@ -60,25 +57,29 @@
   .plan-opt.on { border-color:#10b981; background:#064e3b; color:#d1fae5; }
 
   .res { font-size:13px; margin-top:10px; }
-  .ok { color:var(--good); } .no { color:var(--bad); } .warn { color:var(--warn); }
-  .hint { color:var(--muted); font-size:12px; }
+  .ok { color:var(--good); } .no { color:var(--bad); }
   .btn { width:100%; padding:13px; border-radius:10px; border:1px solid var(--accent);
          background:var(--accent); color:#fff; font-weight:700; font-size:15px; margin-top:6px; }
 </style>
 </head>
 <body>
 
-<h1>Предпросмотр v5</h1>
-<div class="sub">Действия с галочкой и руками, нотация диапазона и сетка. Основной тренажёр не тронут.</div>
+<h1>Предпросмотр v6: его спектр → моя цель</h1>
+<div class="sub">Спектр соперника подтягивается в блок цели. Выбор — тапом и протяжкой.</div>
+
+<div class="panel">
+  <div class="label">Его спектр на тёрне (после сужения)</div>
+  <div class="grid" id="hisGrid"></div>
+  <div class="counter" id="hisCounter"></div>
+</div>
 
 <div class="panel">
   <div class="label">Цель ставки</div>
   <div id="acts"></div>
 </div>
 
-<div class="panel" id="planBranches">
+<div class="panel">
   <div class="label">План на следующую улицу</div>
-
   <div class="branch">
     <div class="branch-title">Если он чекнет</div>
     <div class="plan-row" data-branch="check">
@@ -87,7 +88,6 @@
       <div class="plan-opt" data-v="Чек">Чек</div>
     </div>
   </div>
-
   <div class="branch">
     <div class="branch-title">Если он поставит</div>
     <div class="plan-row" data-branch="facing">
@@ -96,7 +96,6 @@
       <div class="plan-opt" data-v="Рейз">Рейз</div>
     </div>
   </div>
-
   <div class="branch">
     <div class="branch-title">Карта, которая меняет план <span class="opt">необязательно</span></div>
     <div class="plan-row" data-branch="card">
@@ -106,13 +105,16 @@
       <div class="plan-opt small" data-v="стрит-карта">Стрит-карта</div>
     </div>
   </div>
-
   <button class="btn" id="check">Проверить (демо)</button>
   <div class="res" id="res"></div>
 </div>
 
 <script>
 const RANKS = "AKQJT98765432";
+
+/* демо: спектр соперника после сужения (в тренажёре приходит из narrowed.kept) */
+const HIS_RANGE = ["QQ","JJ","TT","77","88","AKs","AQs","AJs","KQs","KJs","QJs","QTs","JTs","T9s","98s","87s","76s","AQs","AQo","KQo","KJo","QJo"];
+
 const ACTIONS = [
   { key: "call", title: "Колл" },
   { key: "fold", title: "Фолд" },
@@ -121,66 +123,35 @@ const ACTIONS = [
 const state = {};
 ACTIONS.forEach(a => { state[a.key] = { on: false, hands: [] }; });
 
+function cellHand(i, j) {
+  const r1 = RANKS[i], r2 = RANKS[j];
+  if (i === j) return r1 + r1;
+  if (i < j) return r1 + r2 + "s";
+  return r2 + r1 + "o";
+}
+
+function pairsCount(hand) {
+  if (hand.length === 2) return 6;
+  return hand.endsWith("s") ? 4 : 12;
+}
+
+/* ---------- спектр соперника ---------- */
+const hisGrid = document.getElementById("hisGrid");
+const cells = [];
+for (let i = 0; i < 13; i++) for (let j = 0; j < 13; j++) {
+  const h = cellHand(i, j);
+  cells.push(`<div class="cell" data-h="${h}">${h}</div>`);
+}
+hisGrid.innerHTML = cells.join("");
+hisGrid.querySelectorAll(".cell").forEach(c =>
+  c.classList.toggle("his", HIS_RANGE.includes(c.dataset.h)));
+
+const hisCombos = HIS_RANGE.reduce((s, h) => s + pairsCount(h), 0);
+document.getElementById("hisCounter").innerHTML =
+  `В его спектре: <b>${HIS_RANGE.length} рук</b> · <b>${hisCombos} комбо</b>. Ниже выбираешь, что хочешь получить от этих же рук.`;
+
+/* ---------- блоки цели ---------- */
 const actsBox = document.getElementById("acts");
-
-/* ---------- нотация диапазона ---------- */
-function idx(rank) { return RANKS.indexOf(rank); }
-
-function pairCombos(rank) { return rank + rank; }
-
-function expandToken(tok) {
-  const out = [];
-  let m;
-
-  // пары: 77+ или 22-99
-  if ((m = tok.match(/^([AKQJT2-9])\1\+$/))) {
-    const from = idx(m[1]);
-    for (let i = 0; i <= from; i++) out.push(pairCombos(RANKS[i]));
-    return out;
-  }
-  if ((m = tok.match(/^([AKQJT2-9])\1-([AKQJT2-9])\2$/))) {
-    const a = idx(m[1]), b = idx(m[2]);
-    const lo = Math.min(a, b), hi = Math.max(a, b);
-    for (let i = lo; i <= hi; i++) out.push(pairCombos(RANKS[i]));
-    return out;
-  }
-
-  // одномастные с плюсом: ATs+ / KTs+
-  if ((m = tok.match(/^([AKQJT2-9])([AKQJT2-9])s\+$/))) {
-    const lo = idx(m[2]);
-    for (let k = lo; k >= 1; k--) out.push(m[1] + RANKS[k] + "s");
-    return out;
-  }
-  // одномастные диапазоном: A2s-A9s
-  if ((m = tok.match(/^([AKQJT2-9])([AKQJT2-9])s-([AKQJT2-9])([AKQJT2-9])s$/))) {
-    const hi = idx(m[1]), a = idx(m[2]), b = idx(m[4]);
-    const lo = Math.min(a, b), top = Math.max(a, b);
-    for (let k = lo; k <= top; k++) out.push(m[1] + RANKS[k] + "s");
-    return out;
-  }
-  // разномастные с плюсом: AJo+
-  if ((m = tok.match(/^([AKQJT2-9])([AKQJT2-9])o\+$/))) {
-    const lo = idx(m[2]);
-    for (let k = lo; k >= 1; k--) out.push(m[1] + RANKS[k] + "o");
-    return out;
-  }
-
-  // обычная рука: AA, ATs, AJo
-  if (/^([AKQJT2-9])\1$/.test(tok) || /^([AKQJT2-9])([AKQJT2-9])[so]$/.test(tok)) {
-    out.push(tok);
-    return out;
-  }
-  return out;
-}
-
-function expandRange(text) {
-  const tokens = String(text || "").split(/[,\s]+/).map(x => x.trim()).filter(Boolean);
-  const hands = [];
-  tokens.forEach(t => expandToken(t).forEach(h => { if (!hands.includes(h)) hands.push(h); }));
-  return hands;
-}
-
-/* ---------- разметка действий ---------- */
 actsBox.innerHTML = ACTIONS.map(a => `
   <div class="act" data-key="${a.key}">
     <div class="act-head">
@@ -189,34 +160,26 @@ actsBox.innerHTML = ACTIONS.map(a => `
       <div class="act-count">0 рук</div>
     </div>
     <div class="act-body">
-      <div class="row">
-        <input type="text" data-input="${a.key}" autocomplete="off">
-        <button data-add="${a.key}">+</button>
-      </div>
-      <button class="ghost" data-grid="${a.key}">Сетка 13×13</button>
-      <div class="grid" data-gridbox="${a.key}"></div>
+      <div class="hint">Тап или протяжка по его рукам — только они доступны.</div>
+      <div class="grid" data-grid="${a.key}"></div>
       <div class="chips" data-chips="${a.key}"></div>
     </div>
   </div>`).join("");
 
-function cellHand(i, j) {
-  const r1 = RANKS[i], r2 = RANKS[j];
-  if (i === j) return r1 + r1;
-  if (i < j) return r1 + r2 + "s";
-  return r2 + r1 + "o";
-}
-
 ACTIONS.forEach(a => {
   const act = actsBox.querySelector(`.act[data-key="${a.key}"]`);
-  const grid = act.querySelector(`[data-gridbox="${a.key}"]`);
+  const grid = act.querySelector(`[data-grid="${a.key}"]`);
   const chips = act.querySelector(`[data-chips="${a.key}"]`);
 
-  const cells = [];
-  for (let i = 0; i < 13; i++) for (let j = 0; j < 13; j++) {
-    const h = cellHand(i, j);
-    cells.push(`<div class="cell" data-h="${h}">${h}</div>`);
-  }
-  grid.innerHTML = cells.join("");
+  grid.innerHTML = (() => {
+    const out = [];
+    for (let i = 0; i < 13; i++) for (let j = 0; j < 13; j++) {
+      const h = cellHand(i, j);
+      const inHis = HIS_RANGE.includes(h);
+      out.push(`<div class="cell ${inHis ? "his" : "blocked"}" data-h="${h}">${h}</div>`);
+    }
+    return out.join("");
+  })();
 
   function render() {
     const st = state[a.key];
@@ -224,47 +187,21 @@ ACTIONS.forEach(a => {
     act.querySelector(".act-box").textContent = st.on ? "✓" : "";
     act.querySelector(".act-count").textContent = st.hands.length ? `${st.hands.length} рук` : "0 рук";
 
-    if (!st.hands.length) {
-      chips.innerHTML = '<div class="empty">руки не добавлены</div>';
-    } else {
-      chips.innerHTML = st.hands.map((h, i) =>
-        `<div class="chip"><b>${h}</b><span data-rm="${a.key}" data-i="${i}">×</span></div>`).join("");
-    }
-    grid.querySelectorAll(".cell").forEach(c =>
-      c.classList.toggle("on", st.hands.includes(c.dataset.h)));
-  }
+    grid.querySelectorAll(".cell").forEach(c => {
+      c.classList.toggle("sel", st.hands.includes(c.dataset.h));
+      c.classList.toggle("his", HIS_RANGE.includes(c.dataset.h) && !st.hands.includes(c.dataset.h));
+    });
 
-  function addText(text) {
-    expandRange(text).forEach(h => { if (!state[a.key].hands.includes(h)) state[a.key].hands.push(h); });
-    act.querySelector(`[data-input="${a.key}"]`).value = "";
-    state[a.key].on = true;
-    render();
+    if (!st.hands.length) {
+      chips.innerHTML = '<div class="empty">ничего не отмечено</div>';
+      return;
+    }
+    chips.innerHTML = st.hands.map((h, i) =>
+      `<div class="chip"><b>${h}</b><span data-rm="${a.key}" data-i="${i}">×</span></div>`).join("");
   }
 
   act.querySelector(".act-head").addEventListener("click", () => {
     state[a.key].on = !state[a.key].on;
-    render();
-  });
-  act.querySelector(`[data-add="${a.key}"]`).addEventListener("click", () =>
-    addText(act.querySelector(`[data-input="${a.key}"]`).value));
-
-  const input = act.querySelector(`[data-input="${a.key}"]`);
-  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addText(input.value); } });
-  input.addEventListener("paste", () => setTimeout(() => addText(input.value), 10));
-  input.addEventListener("blur", () => { if (input.value.trim()) addText(input.value); });
-
-  act.querySelector(`[data-grid="${a.key}"]`).addEventListener("click", () => {
-    grid.classList.toggle("open");
-    state[a.key].on = true;
-    render();
-  });
-
-  grid.addEventListener("click", (e) => {
-    const c = e.target.closest(".cell");
-    if (!c) return;
-    const h = c.dataset.h;
-    const k = state[a.key].hands.indexOf(h);
-    if (k >= 0) state[a.key].hands.splice(k, 1); else state[a.key].hands.push(h);
     render();
   });
 
@@ -274,6 +211,41 @@ ACTIONS.forEach(a => {
     state[a.key].hands.splice(Number(t.dataset.i), 1);
     render();
   });
+
+  /* протяжка + тап */
+  const apply = (hand, on) => {
+    const arr = state[a.key].hands;
+    const k = arr.indexOf(hand);
+    if (on && k < 0) arr.push(hand);
+    if (!on && k >= 0) arr.splice(k, 1);
+  };
+
+  let painting = null;
+
+  grid.addEventListener("pointerdown", (e) => {
+    const c = e.target.closest(".cell");
+    if (!c || c.classList.contains("blocked")) return;
+    state[a.key].on = true;
+    painting = !state[a.key].hands.includes(c.dataset.h);
+    apply(c.dataset.h, painting);
+    e.preventDefault();
+    render();
+  });
+
+  grid.addEventListener("pointermove", (e) => {
+    if (painting === null) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const c = el && el.closest ? el.closest(".cell") : null;
+    if (!c || c.classList.contains("blocked")) return;
+    if (state[a.key].hands.includes(c.dataset.h) !== painting) {
+      apply(c.dataset.h, painting);
+      e.preventDefault();
+      render();
+    }
+  });
+
+  window.addEventListener("pointerup", () => { painting = null; });
+  window.addEventListener("pointercancel", () => { painting = null; });
 
   render();
 });
@@ -298,15 +270,15 @@ function picked(branch) {
 }
 
 document.getElementById("check").addEventListener("click", () => {
-  const chosen = ACTIONS.filter(a => state[a.key].on);
   const lines = [];
+  const chosen = ACTIONS.filter(a => state[a.key].on);
 
   if (!chosen.length) lines.push('<span class="no">❌ ни одно действие не отмечено</span>');
   chosen.forEach(a => {
     const n = state[a.key].hands.length;
     lines.push(n
-      ? `<span class="ok">✅ ${a.title}: ${n} — ${state[a.key].hands.join(", ")}</span>`
-      : `<span class="no">❌ ${a.title} отмечен, но руки не добавлены</span>`);
+      ? `<span class="ok">✅ ${a.title}: ${n} рук — ${state[a.key].hands.join(", ")}</span>`
+      : `<span class="no">❌ ${a.title} отмечен, но руки не выбраны</span>`);
   });
 
   const ifCheck = picked("check"), ifFacing = picked("facing"), cards = picked("card");
