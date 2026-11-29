@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-12 · проверка по выбранным рукам</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-13 · цель только после реального сужения</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1524,7 +1524,7 @@ function handsOfOthers(key) {
 function hisRangeForSpot(spot) {
   const villain = (spot.villains && spot.villains[0]) || "";
   const rec = (state.narrowed || []).filter(n =>
-    n.hand === spot.id && (!villain || n.villain === villain) && (n.kept || []).length
+    n.hand === spot.id && (!villain || n.villain === villain) && (n.kept || []).length && n.leftCombos < n.baseCombos
   ).pop();
   return rec ? { hands: rec.kept, combos: rec.leftCombos, note: "после сужения" } : null;
 }
