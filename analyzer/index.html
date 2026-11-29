@@ -49,6 +49,8 @@
     <button id="btnClear">Очистить</button>
     <button id="btnCopy">Скопировать отчёт</button>
     <button id="btnJournal">📓 Для журнала</button>
+    <input type="number" id="nogoal-input" min="0" step="1" placeholder="ставок без цели"
+           style="width:170px; padding:8px 12px; border-radius:8px; border:1px solid #334155; background:#131c31; color:#e2e8f0; font-size:13px;">
   </div>
 
   <div id="out"></div>
@@ -329,7 +331,7 @@ document.getElementById("btnCopy").addEventListener("click", async () => {
     "До рейка: " + money(r.preRake),
     "bb/100: " + r.bb100 + " | до рейка: " + r.bb100pre,
     "Лимпы: " + r.limps + " | мин-рейзы: " + r.minRaises.length + " | олл-ины: " + r.allins + " | кашауты: " + r.cashouts,
-    "Постфлоп-ставок: " + r.bets.length
+    "Постфлоп-ставок: " + r.bets.length + (r.bets.length ? " (после аудита впиши, сколько без цели)" : "")
   ];
   try { await navigator.clipboard.writeText(lines.join("\n")); alert("Отчёт скопирован"); }
   catch (e) { alert("Не удалось скопировать"); }
@@ -349,7 +351,8 @@ document.getElementById("btnJournal").addEventListener("click", async () => {
     minRaises: r.minRaises.length,
     limps: r.limps,
     allins: r.allins,
-    cashouts: r.cashouts
+    cashouts: r.cashouts,
+    noGoal: (document.getElementById("nogoal-input").value === "" ? "" : Number(document.getElementById("nogoal-input").value))
   };
   try {
     await navigator.clipboard.writeText(JSON.stringify(payload));
