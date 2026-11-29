@@ -94,6 +94,11 @@
   .act-num { margin-left:auto; color:var(--muted); font-size:11.5px; }
   .act-body2 { display:none; margin-top:8px; }
   .act-box2.on .act-body2 { display:block; }
+  /* suitHtml: масти с цветом */
+  .s-h, .s-d { color:#f87171; }
+  .s-s, .s-c { color:#e2e8f0; }
+  .s-h::before, .s-d::before, .s-s::before, .s-c::before { font-size:.95em; }
+
   /* goal-compact: сетка цели компактная */
   .g-grid { display:grid; grid-template-columns:repeat(13, minmax(0,1fr)); gap:1.5px;
             width:100%; max-width:340px; margin:0 auto;
@@ -163,7 +168,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-6 · компактная сетка цели</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-7 · масти с цветом</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1475,6 +1480,20 @@ const GOAL_ACTIONS = [
 let goalState = { call: { on: false, hands: [] }, fold: { on: false, hands: [] }, raise: { on: false, hands: [] } };
 let planState = { ifCheck: "", ifFacing: "", cards: [] };
 
+
+const SUIT_MAP = { c: "♣", d: "♦", h: "♥", s: "♠" };
+const SUIT_CLASS = { c: "s-c", d: "s-d", h: "s-h", s: "s-s" };
+
+/* suitHtml: "3c 4s Qd" -> карты с цветными мастями */
+function suitHtml(text) {
+  return String(text || "").split(/\s+/).filter(Boolean).map(card => {
+    const m = card.match(/^([2-9TJQKA])([cdhs])$/i);
+    if (!m) return card;
+    const suit = m[2].toLowerCase();
+    return `<span class="${SUIT_CLASS[suit]}">${m[1].toUpperCase()}${SUIT_MAP[suit]}</span>`;
+  }).join(" ");
+}
+
 function hisRangeForSpot(spot) {
   const villain = (spot.villains && spot.villains[0]) || "";
   const rec = (state.narrowed || []).filter(n =>
@@ -1575,7 +1594,7 @@ function renderGoalBlock() {
   const headInfo = `<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; font-size:12.5px;">
       <span style="background:#0f172a; border:1px solid var(--line); border-radius:999px; padding:3px 9px;">ты ${heroPos}</span>
       <span style="background:#3b2a63; border:1px solid #6d28d9; border-radius:999px; padding:3px 9px; color:#ddd6fe;">он ${villain}</span>
-      <span style="background:#0f172a; border:1px solid var(--line); border-radius:999px; padding:3px 9px;">${boardTxt}</span>
+      <span style="background:#0f172a; border:1px solid var(--line); border-radius:999px; padding:3px 9px; letter-spacing:.5px;">${suitHtml(boardTxt)}</span>
     </div>`;
 
   box.innerHTML = headInfo + GOAL_ACTIONS.map(a => {
