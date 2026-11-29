@@ -43,7 +43,12 @@
   .card { width:40px; height:56px; border-radius:7px; background:#f8fafc; color:#0f172a;
           display:flex; flex-direction:column; align-items:center; justify-content:center;
           font-weight:800; font-size:16px; line-height:1; box-shadow:0 2px 6px rgba(0,0,0,.4); }
-  .card.red { color:#dc2626; }
+  /* card-filled: карта залита цветом масти, текст белый */
+  .card { color:#fff !important; border:1px solid rgba(255,255,255,.25); }
+  .card.sp-s { background:#0f172a; }
+  .card.sp-h { background:#dc2626; }
+  .card.sp-d { background:#2563eb; }
+  .card.sp-c { background:#16a34a; }
   .board { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; gap:7px; }
   .board .card { width:46px; height:64px; font-size:19px; }
   .pot { position:absolute; left:50%; top:calc(50% + 56px); transform:translateX(-50%);
@@ -171,7 +176,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-8 · четырёхцветная колода</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-9 · залитые карты 4-цветной колоды</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -407,9 +412,9 @@ const BUILTIN_SPOTS = [
 const SUIT = { s: "♠", h: "♥", d: "♦", c: "♣" };
 
 function cardHtml(card) {
-  const r = card[0], s = card[1];
-  const red = (s === "h" || s === "d") ? " red" : "";
-  return `<div class="card${red}"><span>${r}</span><span>${SUIT[s]}</span></div>`;
+  const r = card[0], s = (card[1] || "").toLowerCase();
+  const map = { s: "sp-s", h: "sp-h", d: "sp-d", c: "sp-c" };
+  return `<div class="card ${map[s] || ""}"><span>${r}</span><span>${SUIT[s] || ""}</span></div>`;
 }
 
 function boardHtml(board) { return board.split(" ").map(cardHtml).join(""); }
