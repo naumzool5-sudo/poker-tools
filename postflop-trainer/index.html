@@ -161,7 +161,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-3 · цель из спектра соперника, план по ветвям</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-4 · история раздачи с размерами</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -303,14 +303,16 @@ const RING = ["BTN", "SB", "BB", "UTG", "MP", "CO"];
 const BUILTIN_SPOTS = [
  {
   "id": "HD3156966835",
-  "villains": ["MP"],
+  "villains": [
+   "MP"
+  ],
   "street": "Тёрн",
   "board": "Js 7c Qs 8c",
   "hole": "Kc Kh",
   "position": "CO",
   "pot": 1.17,
   "stack": 2.58,
-  "hist": "3-бет пот. Флоп J Q 7 две пики: он ставит $0.39, ты колл.\nТёрн 8: он чек.",
+  "hist": "Префлоп: UTG — фолд; MP — рейз до $0.06; ты — рейз до $0.18; BTN — фолд; SB — фолд; BB — фолд; MP — колл $0.12\nФлоп Js 7c Qs: MP — бет $0.39; ты — колл $0.39\nТёрн 8c: MP — чек. Твой ход.",
   "options": [
    "Чек",
    "Бет 1/3 банка",
@@ -324,14 +326,16 @@ const BUILTIN_SPOTS = [
  },
  {
   "id": "HD3156921463",
-  "villains": ["BTN"],
+  "villains": [
+   "BTN"
+  ],
   "street": "Тёрн",
   "board": "3c 4s Qd Kh",
   "hole": "2d Kd",
   "position": "BB",
   "pot": 0.05,
   "stack": 1.74,
-  "hist": "Лимп с баттона, ты чек на BB.\nФлоп 3 4 Q: чек-чек.\nТёрн K: он пока не действовал.",
+  "hist": "Префлоп: BTN — колл $0.02 (лимп); SB — фолд; ты — чек\nФлоп 3c 4s Qd: ты — чек; BTN — чек\nТёрн Kh: твой ход.",
   "options": [
    "Чек",
    "Бет 1/3 банка",
@@ -345,14 +349,16 @@ const BUILTIN_SPOTS = [
  },
  {
   "id": "HD3156989202",
-  "villains": ["BB"],
+  "villains": [
+   "BB"
+  ],
   "street": "Флоп",
   "board": "9s 5c 2d",
   "hole": "Jd Ad",
   "position": "CO",
   "pot": 0.55,
   "stack": 1.08,
-  "hist": "Ты открыл 3 bb, BB сделал 3-бет до 12.5 bb, ты колл $0.19.\nФлоп 9 5 2: он ставит $0.57 — это банк.",
+  "hist": "Префлоп: UTG — фолд; ты — рейз до $0.06; BTN — колл $0.06; SB — фолд; BB — рейз до $0.25; ты — колл $0.19; BTN — фолд\nФлоп 9s 5c 2d: BB — бет $0.57. Твой ход.",
   "options": [
    "Фолд",
    "Колл",
@@ -365,14 +371,16 @@ const BUILTIN_SPOTS = [
  },
  {
   "id": "HD3156875482",
-  "villains": ["CO"],
+  "villains": [
+   "CO"
+  ],
   "street": "Тёрн",
   "board": "Kd 8d 9h 5s",
   "hole": "Ah Kc",
   "position": "UTG",
   "pot": 0.31,
   "stack": 2.01,
-  "hist": "Ты открыл 3 bb, BB колл.\nФлоп K 8 9 две бубны: ты чек, он $0.08, ты колл.\nТёрн 5: он ставит $0.21.",
+  "hist": "Префлоп: ты — рейз до $0.06; MP — фолд; CO — колл $0.06; BTN — фолд; SB — фолд; BB — фолд\nФлоп Kd 8d 9h: ты — чек; CO — бет $0.08; ты — колл $0.08\nТёрн 5s: твой ход.",
   "options": [
    "Фолд",
    "Колл",
