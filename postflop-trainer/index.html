@@ -161,7 +161,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-1 · цель из спектра соперника, план по ветвям</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-3 · цель из спектра соперника, план по ветвям</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -722,6 +722,9 @@ function renderNarrowGrid() {
       else narrowState.marked.delete(hand);
     };
 
+    /* paintLight: во время протяжки по сетке сужения меняем только класс клетки */
+    let narrowDirty = false;
+
     box.addEventListener("pointerdown", (e) => {
       const c = e.target.closest(".pc");
       if (!c || !narrowState) return;
@@ -729,8 +732,9 @@ function renderNarrowGrid() {
       if (!baseSetOf().has(hand)) return;
       narrowState.paint = !narrowState.marked.has(hand);
       applyHand(hand, narrowState.paint);
+      c.classList.toggle("cut", narrowState.paint);
+      narrowDirty = true;
       e.preventDefault();
-      renderNarrowGrid();
     });
 
     box.addEventListener("pointermove", (e) => {
@@ -741,10 +745,18 @@ function renderNarrowGrid() {
       if (!baseSetOf().has(hand)) return;
       if (narrowState.marked.has(hand) !== narrowState.paint) {
         applyHand(hand, narrowState.paint);
+        c.classList.toggle("cut", narrowState.paint);
+        narrowDirty = true;
         e.preventDefault();
-        renderNarrowGrid();
       }
     });
+
+    const finishNarrow = () => {
+      if (narrowDirty) { narrowDirty = false; renderNarrowGrid(); }
+    };
+    box.addEventListener("pointerup", finishNarrow);
+    box.addEventListener("pointercancel", finishNarrow);
+    box.addEventListener("pointerleave", finishNarrow);
 
     window.addEventListener("pointerup", () => {
       if (narrowState) narrowState.paint = undefined;
@@ -1449,14 +1461,18 @@ function paintGrid(grid, key) {
     if (on && k < 0) arr.push(hand);
     if (!on && k >= 0) arr.splice(k, 1);
   };
+  /* paintLight: во время протяжки меняем только класс клетки */
+  let dirty = false;
   grid.addEventListener("pointerdown", (e) => {
     const c = e.target.closest(".g-cell");
     if (!c || c.classList.contains("blocked")) return;
     goalState[key].on = true;
     painting = !goalState[key].hands.includes(c.dataset.h);
     apply(c.dataset.h, painting);
+    c.classList.toggle("sel", painting);
+    c.classList.toggle("his", !painting);
+    dirty = true;
     e.preventDefault();
-    renderGoalBlock();
   });
   grid.addEventListener("pointermove", (e) => {
     if (painting === null) return;
@@ -1465,10 +1481,18 @@ function paintGrid(grid, key) {
     if (!c || c.classList.contains("blocked")) return;
     if (goalState[key].hands.includes(c.dataset.h) !== painting) {
       apply(c.dataset.h, painting);
+      c.classList.toggle("sel", painting);
+      c.classList.toggle("his", !painting);
+      dirty = true;
       e.preventDefault();
-      renderGoalBlock();
     }
   });
+  const finish = () => {
+    if (dirty) { dirty = false; renderGoalBlock(); }
+  };
+  grid.addEventListener("pointerup", finish);
+  grid.addEventListener("pointercancel", finish);
+  grid.addEventListener("pointerleave", finish);
   if (!window.paintWindowBound) {
     window.paintWindowBound = true; /* paintWindowBound */
     window.addEventListener("pointerup", () => { window.paintActive = false; if (window.paintClear) window.paintClear(); });
