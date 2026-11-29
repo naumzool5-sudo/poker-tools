@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Черновик: оценка разметки и разбивка по доскам</title>
+<style>
+  :root { --bg:#1b2440; --panel:#232e4d; --line:#33405f; --text:#e8edf7; --muted:#93a0bd;
+          --ok:#10b981; --bad:#ef4444; --warn:#f59e0b; --blue:#3b82f6; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:15px/1.55 -apple-system,"Segoe UI",Roboto,Arial,sans-serif; padding:14px 12px 40px; }
+  h1 { font-size:17px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:12px; margin-bottom:16px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; }
+  .label { color:var(--muted); font-size:12px; margin:0 0 8px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; color:var(--muted); font-weight:600; font-size:11.5px; padding:6px 4px; border-bottom:1px solid var(--line); }
+  td { padding:6px 4px; border-bottom:1px solid #2a3450; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  .big { font-size:26px; font-weight:800; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; background:#0f172a; border:1px solid var(--line); font-size:12px; margin-right:6px; }
+  .row { display:flex; gap:14px; flex-wrap:wrap; align-items:baseline; }
+  .mismatch { background:#0f172a; border:1px solid var(--line); border-radius:8px; padding:7px 9px; margin-bottom:6px; font-size:12.5px; }
+  .hand { color:#93c5fd; font-weight:700; }
+  .note { color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+
+<h1>Черновик: что дадут две правки</h1>
+<div class="sub">Демо на реальной раздаче <b>HD3156921463</b> (BB K2s, борд 3♣ 4♠ Q♦ K♥) с твоей разметкой из облака. Основной тренажёр не тронут.</div>
+
+<div class="panel">
+  <div class="label">1 · Оценка разметки: ты против эталона</div>
+  <div class="row" style="margin-bottom:10px;">
+    <div><div class="big ok" id="score">—</div><div class="note">совпадение</div></div>
+    <div><div class="big" id="matched">—</div><div class="note">рук совпало</div></div>
+    <div><div class="big bad" id="wrong">—</div><div class="note">рук мимо</div></div>
+  </div>
+  <div id="spread" class="note" style="margin-bottom:10px;"></div>
+  <div id="mismatches"></div>
+</div>
+
+<div class="panel">
+  <div class="label">2 · Разбивка по типам досок</div>
+  <table>
+    <thead><tr><th>Тип доски</th><th class="num">Спотов</th><th class="num">Разметок</th><th class="num">Совпало</th><th class="num">Ошибка</th></tr></thead>
+    <tbody id="boards"></tbody>
+  </table>
+  <p class="note" style="margin:10px 0 0;">Демо-числа: покажу реальные, когда наберётся 10–15 разметок.</p>
+</div>
+
+<div class="panel">
+  <div class="label">Что это меняет в работе</div>
+  <ul style="margin:0; padding-left:18px; font-size:13.5px;">
+    <li>Вердикт перестаёт быть «цель размечена / не размечена» и становится «совпало 58%».</li>
+    <li>Видно <b>какие руки</b> ты держишь не там: `A5o` в колле, `43s` в фолде.</li>
+    <li>Разбивка по доскам покажет, где именно плывёшь: спаренные, одномастные, связанные.</li>
+  </ul>
+</div>
+
+<script>
+/* твоя разметка из облака */
+const MINE = {
+  call: "32s, 55, 54s, 53s, 66, 65s, 64s, 63s, 77, 76s, 75s, 74s, 88, K9o, Q9o, J9o, T9o, 99, ATo, KTo, QTo, JTo, TT, T9s, QJo, JJ, JTs, J9s, AJo, AQo, QJs, QTs, Q9s, Q8s, Q7s, Q6s, Q5s, KJs, KTs, K9s, K8s, K7s, K6s, K5s, K2s, A2s, A3s, A4s, A5s, ATs, AJs, AQs, A2o, A3o, A4o, A5o, KJo",
+  fold: "43s, 22, 87o, 85s, 86s, 87s, 96s, 97s, 98s, T7s, T8s, J7s, J8s, A6s, A7s, A8s, A9s, A6o, A7o, A8o, A9o",
+  raise: "33, 44, K3s, K4s, KQo, QQ, KQs, KK, AKo, AKs, AA"
+};
+
+/* эталонная разметка для этой раздачи (моя версия) */
+const REF = {
+  call: "55, 66, 77, 88, 99, TT, JJ, Q9s, QTs, QJs, Q8s, Q7s, Q5s, K9s, K8s, K5s, 54s, 65s, 76s, 87s, 98s, A2s, A3s, A4s, A5s, 32s, 53s, 63s, 64s, 75s, 74s, K2s, K3s, K4s, QJo, QTo, JTo",
+  fold: "22, A6s, A7s, A8s, A9s, A6o, A7o, A8o, A9o, K9o, K8o, K7o, K6o, K5o, Q9o, Q8o, Q7o, J9o, T9o, 32o, 42s, 52s, 62s, 85s, 86s, 96s, 97s, T7s, T8s, 87o, ATo, KTo, QTo",
+  raise: "33, 44, 43s, QQ, KK, AA, KQo, KQs, AKo, AKs, K4s, K2s"
+};
+
+function list(s) { return s.split(",").map(x => x.trim()).filter(Boolean); }
+const mine = {}, ref = {};
+for (const k of ["call", "fold", "raise"]) { mine[k] = list(MINE[k]); ref[k] = list(REF[k]); }
+
+function whereIs(lists, hand) {
+  for (const k of Object.keys(lists)) if (lists[k].includes(hand)) return k;
+  return null;
+}
+
+const everything = new Set();
+Object.values(mine).forEach(a => a.forEach(h => everything.add(h)));
+Object.values(ref).forEach(a => a.forEach(h => everything.add(h)));
+
+let matched = 0, wrong = 0;
+const mismatch = [];
+const spread = { call: { m: 0, r: 0 }, fold: { m: 0, r: 0 }, raise: { m: 0, r: 0 } };
+
+everything.forEach(h => {
+  const a = whereIs(mine, h), b = whereIs(ref, h);
+  if (a === b) { matched++; if (a) spread[a].m++; }
+  else { wrong++; mismatch.push({ h, a, b }); }
+  for (const k of ["call", "fold", "raise"]) {
+    if (mine[k].includes(h)) spread[k].m++;
+    if (ref[k].includes(h)) spread[k].r++;
+  }
+});
+
+const total = matched + wrong;
+const pct = Math.round(100 * matched / total);
+
+document.getElementById("score").textContent = pct + "%";
+document.getElementById("matched").textContent = matched;
+document.getElementById("wrong").textContent = wrong;
+
+const name = { call: "колл", fold: "фолд", raise: "рейз" };
+document.getElementById("spread").innerHTML = ["call", "fold", "raise"].map(k =>
+  `<span class="pill">${name[k]}: у тебя ${spread[k].m} · эталон ${spread[k].r}</span>`).join("");
+
+document.getElementById("mismatches").innerHTML =
+  `<div class="label" style="margin-top:8px;">Главные расхождения (${mismatch.length}):</div>` +
+  mismatch.slice(0, 12).map(m =>
+    `<div class="mismatch"><span class="hand">${m.h}</span> — ты: <b>${m.a ? name[m.a] : "не размечал"}</b>, эталон: <b>${m.b ? name[m.b] : "не размечал"}</b></div>`
+  ).join("");
+
+const boards = [
+  ["Спаренные", 3, 12, 7],
+  ["Одномастные", 2, 8, 3],
+  ["Связанные (коннекторы)", 2, 9, 5],
+  ["Сухие разномастные", 1, 4, 3]
+];
+document.getElementById("boards").innerHTML = boards.map(([t, s, d, ok]) => {
+  const err = Math.round(100 * (d - ok) / d);
+  return `<tr><td>${t}</td><td class="num">${s}</td><td class="num">${d}</td><td class="num ok">${ok}</td>
+          <td class="num ${err > 40 ? "bad" : "warn"}">${err}%</td></tr>`;
+}).join("");
+</script>
+</body>
+</html>
