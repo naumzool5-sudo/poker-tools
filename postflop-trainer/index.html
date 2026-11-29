@@ -1371,6 +1371,18 @@ function initBreakdown() {
   });
   renderBreakdown();
 }
+/* показываем ошибки прямо на странице */
+window.addEventListener("error", (e) => {
+  let box = document.getElementById("err-box");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "err-box";
+    box.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#7f1d1d;color:#fff;padding:10px;border-radius:8px;font-size:12px;white-space:pre-wrap;";
+    document.body.appendChild(box);
+  }
+  box.textContent = "Ошибка: " + (e.message || e.error) + "\n" + (e.filename || "") + ":" + (e.lineno || "");
+});
+
 /* старт */
 updateSyncUI();
 initSync();
@@ -1383,6 +1395,35 @@ document.getElementById("narrow-reset").addEventListener("click", () => {
   if (!narrowState) return;
   narrowState.marked = new Set();
   renderNarrowGrid();
+});
+
+document.getElementById("narrow-save").addEventListener("click", () => {
+  if (!narrowState) return;
+  const e = narrowState.entry;
+  const base = totalCombos(e);
+  const rs = narrowResultSets();
+  const left = combosOf(rs.kept, new Set());
+  const spot = narrowState.spot || {};
+
+  state.narrowed.push({
+    at: new Date().toISOString(),
+    hand: spot.id || "",
+    street: spot.street || "",
+    board: spot.board || "",
+    heroPosition: spot.position || "",
+    villain: narrowState.pos,
+    rangeLabel: e.label,
+    baseCombos: base,
+    leftCombos: left,
+    kept: [...rs.kept],
+    removed: [...rs.removed]
+  });
+  if (state.narrowed.length > 200) state.narrowed = state.narrowed.slice(-200);
+
+  saveState();
+  cloudPush(true);
+  document.getElementById("narrow-info").textContent =
+    `Сохранено: осталось ${left} комбо из ${base} · отправлено в облако`;
 });
 
 document.getElementById("range-close").addEventListener("click", () => {
