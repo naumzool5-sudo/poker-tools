@@ -98,9 +98,11 @@
   .range-tab { font-size: 11.5px; padding: 5px 9px; border-radius: 999px; border: 1px solid var(--line);
                background: #1b2440; color: var(--muted); cursor: pointer; }
   .range-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .range-grid { display: grid; grid-template-columns: repeat(13, 1fr); gap: 2px; }
-  .pc { aspect-ratio: 1/1; display: flex; align-items: center; justify-content: center;
-        font-size: 8.5px; border-radius: 4px; background: #18213a; color: #475569; font-weight: 600; }
+  /* range-grid-fix: сетка строго в ширину панели */
+  .range-grid { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; width: 100%; }
+  .range-box { overflow-x: hidden; }
+  .pc { aspect-ratio: 1/1; min-width: 0; overflow: hidden; display: flex; align-items: center; justify-content: center;
+        font-size: 7.5px; border-radius: 3px; background: #18213a; color: #475569; font-weight: 600; letter-spacing: -0.2px; }
   .pc.st-three { background: #7c3aed; color: #fff; }
   .pc.st-call { background: #f59e0b; color: #1f2937; }
   .pc.cut { background: #111827; color: #374151; text-decoration: line-through; }
@@ -499,19 +501,19 @@ function rangesForPosition(pos) {
   const key = pos === "EP" ? "EP" : pos;
 
   if (RANGES_PREFLOP.rfi && RANGES_PREFLOP.rfi[key]) {
-    list.push({ label: "Открытие (RFI) с " + key, three: expandRange(RANGES_PREFLOP.rfi[key]), call: new Set() });
+    list.push({ label: "Открытие (RFI) с " + key, kind: "rfi", three: expandRange(RANGES_PREFLOP.rfi[key]), call: new Set() });
   }
 
   const threeIp = RANGES_PREFLOP["3bet_ip"] || {};
   const threeOop = RANGES_PREFLOP["3bet_oop"] || {};
   Object.keys(threeIp).forEach(spot => {
     if (spot.startsWith(key + " ")) {
-      list.push({ label: "3-бет: " + spot, three: expandRange(threeIp[spot]), call: new Set() });
+      list.push({ label: "3-бет: " + spot, kind: "3bet", three: expandRange(threeIp[spot]), call: new Set() });
     }
   });
   Object.keys(threeOop).forEach(spot => {
     if (spot.startsWith(key + " ")) {
-      list.push({ label: "3-бет: " + spot, three: expandRange(threeOop[spot]), call: new Set() });
+      list.push({ label: "3-бет: " + spot, kind: "3bet", three: expandRange(threeOop[spot]), call: new Set() });
     }
   });
 
@@ -519,7 +521,7 @@ function rangesForPosition(pos) {
     Object.keys(RANGES_PREFLOP.bb).forEach(spot => {
       const d = RANGES_PREFLOP.bb[spot];
       list.push({
-        label: "Защита BB " + spot,
+        label: "Защита BB " + spot, kind: "bb",
         three: expandRange(d["3bet"]),
         call: d["call"] === "__COMPUTED__" ? new Set() : expandRange(d["call"])
       });
@@ -608,8 +610,9 @@ function renderNarrowGrid() {
   const base = totalCombos(entry);
   const res2 = narrowResultSets();
   const left = combosOf(new Set(res2.kept), new Set());
+  const mainLabel = entry.kind === "rfi" ? "рейз" : (entry.kind === "bb" ? "3-бет" : "3-бет");
   document.getElementById("range-legend").textContent =
-    (entry.three.size ? "3-бет/рейз: " + entry.three.size + " рук" : "") +
+    (entry.three.size ? mainLabel + ": " + entry.three.size + " рук" : "") +
     (entry.call.size ? " · колл: " + entry.call.size + " рук" : "");
   document.getElementById("narrow-info").innerHTML =
     `<div style="color:#93c5fd; margin-bottom:4px;">${narrowHintText()}</div>` +
