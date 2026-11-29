@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-16 · лимп-пот: разметка по линии</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-17 · оценка разметки по эталону</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -362,7 +362,94 @@ const BUILTIN_SPOTS = [
   "correct": "Бет 2/3 банка",
   "goal": "Колл от Qx, 4x и дро. Он лимпнул, значит у него широко и часто мусор — но Qx платит.",
   "plan": "Ривер: если не приходит пика и не спаривается доска — ещё ставка 2/3. На рейз — фолд.",
-  "note": "Топ-пара с младшим кикером — всё равно топ-пара. Чек здесь превращает руку в «поймал/не поймал»."
+  "note": "Топ-пара с младшим кикером — всё равно топ-пара. Чек здесь превращает руку в «поймал/не поймал».",
+  "ref": {
+   "call": [
+    "55",
+    "66",
+    "77",
+    "88",
+    "99",
+    "TT",
+    "JJ",
+    "Q9s",
+    "QTs",
+    "QJs",
+    "Q8s",
+    "Q7s",
+    "Q5s",
+    "K9s",
+    "K8s",
+    "K5s",
+    "54s",
+    "65s",
+    "76s",
+    "87s",
+    "98s",
+    "A2s",
+    "A3s",
+    "A4s",
+    "A5s",
+    "32s",
+    "53s",
+    "63s",
+    "64s",
+    "75s",
+    "74s",
+    "K2s",
+    "K3s",
+    "K4s",
+    "QJo",
+    "QTo",
+    "JTo"
+   ],
+   "fold": [
+    "22",
+    "A6s",
+    "A7s",
+    "A8s",
+    "A9s",
+    "A6o",
+    "A7o",
+    "A8o",
+    "A9o",
+    "K9o",
+    "K8o",
+    "K7o",
+    "K6o",
+    "K5o",
+    "Q9o",
+    "Q8o",
+    "Q7o",
+    "J9o",
+    "T9o",
+    "32o",
+    "42s",
+    "52s",
+    "62s",
+    "85s",
+    "86s",
+    "96s",
+    "97s",
+    "T7s",
+    "T8s",
+    "87o",
+    "ATo",
+    "KTo"
+   ],
+   "raise": [
+    "33",
+    "44",
+    "43s",
+    "QQ",
+    "KK",
+    "AA",
+    "KQo",
+    "KQs",
+    "AKo",
+    "AKs"
+   ]
+  }
  },
  {
   "id": "HD3156989202",
@@ -1058,6 +1145,33 @@ function check() {
   const purposeMatch = (refPurpose === "none" || userPurpose === "none") ? null
                      : (refPurpose === "value" ? nCall > 0 : (nFold > 0 || nRaise > 0));
 
+  /* refScore: совпадение разметки с эталоном (неразмеченные в эталоне — нейтральны) */
+  let refScore = null;
+  const ref = s.ref || null;
+  if (ref) {
+    const whereIs = (hand, lists) => {
+      for (const k of ["call", "fold", "raise"]) if ((lists[k] || []).includes(hand)) return k;
+      return null;
+    };
+    let matched = 0, wrongN = 0;
+    const mism = [];
+    ["call", "fold", "raise"].forEach(k => {
+      goalState[k].hands.forEach(h => {
+        const mine = k;
+        const refWhere = whereIs(h, ref);
+        if (!refWhere) return;               // в эталоне этой руки нет — не считаем
+        if (refWhere === mine) matched++;
+        else { wrongN++; mism.push({ h, mine, ref: refWhere }); }
+      });
+    });
+    const totalRef = matched + wrongN;
+    refScore = {
+      pct: totalRef ? Math.round(100 * matched / totalRef) : null,
+      matched, wrong: wrongN,
+      mismatches: mism.slice(0, 8)
+    };
+  }
+
   const actOk = hasCorrect ? (selected === s.correct) : null;
   const gOk = totalHands > 0;
   const pOk = !!(planState.ifCheck && planState.ifFacing);
@@ -1081,6 +1195,7 @@ function check() {
     actOk: actOk === null ? null : actOk,
     goal: goal,
     goalActions: JSON.parse(JSON.stringify(goalState)),
+    refScore: refScore,
     planBranches: JSON.parse(JSON.stringify(planState)),
     purpose: userPurpose,
     purposeMatch: purposeMatch,
@@ -1098,6 +1213,8 @@ function check() {
       <span style="color:var(--muted);"> · </span>
       <span class="${gOk ? 'ok' : 'no'}">${gOk ? `✅ цель размечена: колл ${nCall} · фолд ${nFold} · рейз ${nRaise}` : '❌ цель не размечена — отметь руки в действиях'}</span>
       ${purposeMatch === null ? "" : `<span class="${purposeMatch ? 'ok' : 'no'}">${purposeMatch ? '✅ совпало с эталоном' : '❌ не совпало с эталоном (' + (refPurpose === 'value' ? 'эталон: хочет колл' : 'эталон: хочет фолд') + ')'}</span>`}
+      ${refScore && refScore.pct !== null ? `<span class="${refScore.pct >= 70 ? 'ok' : (refScore.pct >= 50 ? 'mid' : 'no')}">· разметка ${refScore.pct}% (${refScore.matched} из ${refScore.matched + refScore.wrong})</span>` : ""}
+      ${refScore && refScore.mismatches.length ? `<div style="margin-top:6px; font-size:12.5px; color:var(--muted);">${refScore.mismatches.map(m => `«${m.h}» ты в ${({call:'колл',fold:'фолд',raise:'рейз'})[m.mine]}, эталон в ${({call:'колл',fold:'фолд',raise:'рейз'})[m.ref]}`).join(" · ")}</div>` : ""}
       <span style="color:var(--muted);"> · </span>
       <span class="${pOk ? 'ok' : 'mid'}">${pOk ? `✅ план: на чек — ${planState.ifCheck}, на бет — ${planState.ifFacing}` : `⚠️ план неполный: ${planState.ifCheck ? 'на чек — ' + planState.ifCheck : 'нет реакции на чек'}; ${planState.ifFacing ? 'на бет — ' + planState.ifFacing : 'нет реакции на бет'}`}</span>
     </div>
