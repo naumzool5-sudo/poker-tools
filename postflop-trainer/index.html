@@ -245,6 +245,9 @@
       <button class="plain" id="narrow-reset" style="flex:0 0 auto;">Вернуть всё</button>
     </div>
     <div id="narrow-info" class="score" style="margin-top:6px;"></div>
+    <p id="range-caveat" class="score" style="margin-top:8px; color:#94a3b8;">
+      Это диапазон открытия. Если в этой раздаче он лимпил, коллил или 3-бетил — используй его как ориентир, а не как факт.
+    </p>
   </div>
 </div>
 
@@ -671,6 +674,7 @@ function openRangeModal(pos, spotIdx) {
 
   const spot = SPOTS[spotIdx] || {};
   document.getElementById("range-title").textContent = "Диапазон: " + pos;
+  document.getElementById("range-legend").textContent = "";
 
   document.getElementById("range-tabs").innerHTML = list.map((e, i) =>
     `<button class="range-tab" data-tab="${i}">${e.label}</button>`).join("");
@@ -875,7 +879,7 @@ function render() {
   if (tableEl) tableEl.addEventListener("click", e => {
     const seat = e.target.closest(".seat");
     if (!seat || !seat.dataset.pos) return;
-    openRangeModal(seat.dataset.pos, 0);
+    openRangeModal(seat.dataset.pos, idx); /* spot-index-fix */
   });
 
   document.getElementById("opts").addEventListener("click", (e) => {
