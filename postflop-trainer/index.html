@@ -142,6 +142,14 @@
   </div>
 
   <div class="card-panel">
+    <div id="bd-toggle" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
+      <h3 style="margin:0; font-size:15px;"><span id="bd-arrow">▸</span> 📊 Разбор: где проседаю</h3>
+      <span class="chip" id="bd-worst"></span>
+    </div>
+    <div id="breakdown" class="hidden" style="margin-top:12px;"></div>
+  </div>
+
+  <div class="card-panel">
     <div id="add-toggle" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
       <h3 style="margin:0; font-size:15px;"><span id="add-arrow">▸</span> ➕ Добавить раздачу</h3>
       <span class="chip" id="add-count"></span>
@@ -673,6 +681,7 @@ async function cloudPull(silent) {
       saveState();
       bootQuiz();
       updateAddCount();
+      renderBreakdown();
       if (!silent) alert("Загружено из облака");
       return true;
     }
@@ -875,6 +884,7 @@ function check() {
   `;
   updateScore();
   renderSpotList();
+  renderBreakdown();
 }
 
 function updateScore() {
@@ -1005,6 +1015,7 @@ document.getElementById("restart").addEventListener("click", () => {
   saveState();
   cloudPush(true);
   bootQuiz();
+  renderBreakdown();
 });
 
 
@@ -1206,6 +1217,100 @@ function updateAddCount() {
   el.textContent = n ? `моих: ${n}` : "";
 }
 
+
+/* ---------- разбор: ошибки по улицам и типам ---------- */
+function computeBreakdown(answers) {
+  const streets = { "Флоп": { n: 0, act: 0, goal: 0, plan: 0 }, "Тёрн": { n: 0, act: 0, goal: 0, plan: 0 }, "Ривер": { n: 0, act: 0, goal: 0, plan: 0 } };
+  answers.forEach(a => {
+    const st = streets[a.street] || (streets[a.street] = { n: 0, act: 0, goal: 0, plan: 0 });
+    st.n++;
+    if (a.actOk === false) st.act++;
+    if (!a.goalOk) st.goal++;
+    if (!a.planOk) st.plan++;
+  });
+  return streets;
+}
+
+function renderBreakdown() {
+  const box = document.getElementById("breakdown");
+  if (!box) return;
+  const answers = state.answers || [];
+  const streets = computeBreakdown(answers);
+  const worstChip = document.getElementById("bd-worst");
+
+  const rows = Object.keys(streets).map(k => {
+    const d = streets[k];
+    const pct = (x) => d.n ? Math.round(100 * x / d.n) + "%" : "—";
+    return `<tr>
+      <td>${k}</td>
+      <td style="text-align:right;">${d.n}</td>
+      <td style="text-align:right;">${d.act} <span style="color:var(--muted);">(${pct(d.act)})</span></td>
+      <td style="text-align:right;">${d.goal} <span style="color:var(--muted);">(${pct(d.goal)})</span></td>
+      <td style="text-align:right;">${d.plan} <span style="color:var(--muted);">(${pct(d.plan)})</span></td>
+    </tr>`;
+  }).join("");
+
+  let total = 0, actErr = 0, goalErr = 0, planErr = 0;
+  Object.values(streets).forEach(d => { total += d.n; actErr += d.act; goalErr += d.goal; planErr += d.plan; });
+
+  // худшее: где больше всего промахов по цели+плану относительно числа решений
+  let worst = "—", worstVal = -1;
+  Object.keys(streets).forEach(k => {
+    const d = streets[k];
+    if (!d.n) return;
+    const bad = (d.goal + d.plan) / d.n;
+    if (bad > worstVal) { worstVal = bad; worst = k; }
+  });
+
+  if (worstChip) worstChip.textContent = total ? `слабое место: ${worst}` : "нет данных";
+
+  if (!total) {
+    box.innerHTML = "<p class='score'>Пока нет ответов — нечего разбирать.</p>";
+    return;
+  }
+
+  box.innerHTML = `
+    <div style="overflow-x:auto;">
+      <table style="width:100%; border-collapse:collapse; font-size:13px;">
+        <thead><tr style="color:var(--muted); font-size:11.5px;">
+          <th style="text-align:left; padding:6px 4px;">Улица</th>
+          <th style="text-align:right;">Решений</th>
+          <th style="text-align:right;">Действие ❌</th>
+          <th style="text-align:right;">Цель ⚠️</th>
+          <th style="text-align:right;">План ⚠️</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div class="score" style="margin-top:8px;">
+      Всего решений: <b>${total}</b> · ошибок в действии: <b>${actErr}</b> · без цели: <b>${goalErr}</b> · без плана: <b>${planErr}</b>
+    </div>`;
+
+  // список последних ошибок
+  const errs = answers.filter(a => a.actOk === false || !a.goalOk || !a.planOk).slice(-5).reverse();
+  if (errs.length) {
+    box.innerHTML += `<div style="margin-top:10px;">${errs.map(a => `
+      <div style="background:#18213a; border:1px solid var(--line); border-radius:8px; padding:7px 9px; margin-bottom:6px; font-size:12.5px;">
+        <b>${a.hand}</b> · ${a.street} · ${a.board}
+        ${a.actOk === false ? `<div style="color:#f87171;">действие: ${a.action || "—"}, эталон ${a.correct}</div>` : ""}
+        ${!a.goalOk ? `<div style="color:#fbbf24;">цель: «${(a.goal || "").replace(/</g, "&lt;")}»</div>` : ""}
+        ${!a.planOk ? `<div style="color:#fbbf24;">план: «${(a.plan || "").replace(/</g, "&lt;")}»</div>` : ""}
+      </div>`).join("")}</div>`;
+  }
+}
+
+function initBreakdown() {
+  const toggle = document.getElementById("bd-toggle");
+  const box = document.getElementById("breakdown");
+  const arrow = document.getElementById("bd-arrow");
+  if (!toggle) return;
+  toggle.addEventListener("click", () => {
+    const hidden = box.classList.contains("hidden");
+    box.classList.toggle("hidden", !hidden);
+    arrow.textContent = hidden ? "▾" : "▸";
+  });
+  renderBreakdown();
+}
 /* старт */
 updateSyncUI();
 initSync();
