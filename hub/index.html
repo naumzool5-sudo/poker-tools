@@ -1146,7 +1146,12 @@
 
   function render(rec, updatedAt) {
     const status = document.getElementById("pp-status");
-    const when = updatedAt ? new Date(updatedAt).toLocaleString("ru-RU") : "";
+    let when = updatedAt ? new Date(updatedAt).toLocaleString("ru-RU") : "";
+    if (!when && rec && rec.savedAt) { /* savedAtFallback */
+      const n = Number(rec.savedAt);
+      if (!isNaN(n) && n > 0) when = new Date(n).toLocaleString("ru-RU");
+      else when = String(rec.savedAt);
+    }
     status.textContent = "Обновлено: " + (when || "—");
 
     const st = rec.stats || {};
