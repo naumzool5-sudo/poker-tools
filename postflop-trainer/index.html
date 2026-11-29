@@ -80,11 +80,20 @@
 
   .range-open { cursor: pointer; }
   .seat[data-pos]:hover .badge { border-color: #60a5fa; color: #bfdbfe; }
-  .range-modal { position: fixed; inset: 0; background: rgba(9,13,25,.82); display: none;
-                 align-items: center; justify-content: center; padding: 12px; z-index: 50; }
+  /* range-drawer: панель сбоку на десктопе, шторка снизу на телефоне */
+  .range-modal { position: fixed; inset: 0; background: transparent; display: none;
+                 justify-content: flex-end; align-items: stretch; z-index: 50; pointer-events: none; }
   .range-modal.open { display: flex; }
-  .range-box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-               padding: 14px; width: 100%; max-width: 560px; max-height: 90vh; overflow: auto; }
+  .range-box { background: rgba(35,46,77,.98); border: 1px solid var(--line);
+               border-radius: 14px 0 0 14px; padding: 12px; width: 420px; max-width: 46vw;
+               height: 100vh; overflow-y: auto; pointer-events: auto;
+               box-shadow: -8px 0 24px rgba(0,0,0,.45); }
+  @media (max-width: 720px) {
+    .range-modal { align-items: flex-end; justify-content: center; background: rgba(9,13,25,.35); }
+    .range-box { width: 100%; max-width: 100%; height: auto; max-height: 62vh;
+                 border-radius: 14px 14px 0 0; border-left: 1px solid var(--line); }
+    .pc { font-size: 7.5px; }
+  }
   .range-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
   .range-tab { font-size: 11.5px; padding: 5px 9px; border-radius: 999px; border: 1px solid var(--line);
                background: #1b2440; color: var(--muted); cursor: pointer; }
