@@ -117,6 +117,7 @@
   .g-cell.his { background:#3b2a63; color:#c4b5fd; }
   .g-cell.sel { background:#1d4ed8; color:#fff; }
   .g-cell.blocked { opacity:.3; }
+  .g-cell.taken { opacity:.5; box-shadow: inset 0 0 0 1px rgba(147,197,253,.5); } /* goal-exclusive */
   .g-chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
   .g-chip { padding:3px 8px; border-radius:999px; background:#0f172a; border:1px solid var(--line); font-size:11.5px; }
   .g-chip b { color:#93c5fd; }
@@ -177,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-10 · сетка цели среднего размера</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-11 · плашки в каждом блоке, руки не пересекаются</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1503,6 +1504,14 @@ function suitHtml(text) {
   }).join(" ");
 }
 
+function handsOfOthers(key) {
+  const set = new Set();
+  GOAL_ACTIONS.forEach(a => {
+    if (a.key !== key) goalState[a.key].hands.forEach(h => set.add(h));
+  });
+  return set;
+}
+
 function hisRangeForSpot(spot) {
   const villain = (spot.villains && spot.villains[0]) || "";
   const rec = (state.narrowed || []).filter(n =>
@@ -1540,14 +1549,22 @@ function paintGrid(grid, key) {
   const apply = (hand, on) => {
     const arr = goalState[key].hands;
     const k = arr.indexOf(hand);
-    if (on && k < 0) arr.push(hand);
+    if (on && k < 0) {
+      arr.push(hand);
+      GOAL_ACTIONS.forEach(a => {
+        if (a.key === key) return;
+        const other = goalState[a.key].hands;
+        const oi = other.indexOf(hand);
+        if (oi >= 0) other.splice(oi, 1);
+      });
+    }
     if (!on && k >= 0) arr.splice(k, 1);
   };
   /* paintLight: во время протяжки меняем только класс клетки */
   let dirty = false;
   grid.addEventListener("pointerdown", (e) => {
     const c = e.target.closest(".g-cell");
-    if (!c || c.classList.contains("blocked")) return;
+    if (!c || c.classList.contains("blocked") || c.classList.contains("taken")) return;
     goalState[key].on = true;
     painting = !goalState[key].hands.includes(c.dataset.h);
     apply(c.dataset.h, painting);
@@ -1560,7 +1577,7 @@ function paintGrid(grid, key) {
     if (painting === null) return;
     const el = document.elementFromPoint(e.clientX, e.clientY);
     const c = el && el.closest ? el.closest(".g-cell") : null;
-    if (!c || c.classList.contains("blocked")) return;
+    if (!c || c.classList.contains("blocked") || c.classList.contains("taken")) return;
     if (goalState[key].hands.includes(c.dataset.h) !== painting) {
       apply(c.dataset.h, painting);
       c.classList.toggle("sel", painting);
@@ -1608,12 +1625,15 @@ function renderGoalBlock() {
 
   box.innerHTML = headInfo + GOAL_ACTIONS.map(a => {
     const st = goalState[a.key];
+    const others = handsOfOthers(a.key);
     const cells = [];
     for (let i = 0; i < 13; i++) for (let j = 0; j < 13; j++) {
       const h = goalCellHand(i, j);
       const inHis = his.hands.includes(h);
       const sel = st.hands.includes(h);
-      cells.push(`<div class="g-cell ${inHis ? (sel ? "sel" : "his") : "blocked"}" data-h="${h}">${h}</div>`);
+      const taken = others.has(h);
+      const cls = !inHis ? "blocked" : (sel ? "sel" : (taken ? "taken" : "his"));
+      cells.push(`<div class="g-cell ${cls}" data-h="${h}">${h}</div>`);
     }
     return `<div class="act-box2 ${st.on ? "on" : ""}" data-key="${a.key}">
       <div class="act-head2">
@@ -1622,6 +1642,7 @@ function renderGoalBlock() {
         <div class="act-num">${st.hands.length ? st.hands.length + " рук" : "—"}</div>
       </div>
       <div class="act-body2">
+        ${headInfo}
         <div class="g-grid" data-grid="${a.key}">${cells.join("")}</div>
         ${st.hands.length ? `<div class="g-chips">${st.hands.map(h => `<div class="g-chip"><b>${h}</b></div>`).join("")}</div>` : ""}
       </div>
