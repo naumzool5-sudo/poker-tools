@@ -107,12 +107,13 @@
   .s-h::before, .s-d::before, .s-s::before, .s-c::before { font-size:.95em; }
   .board-pill { background:#f8fafc !important; border-color:#cbd5e1 !important; color:#0f172a !important; }
 
-  /* goal-compact: сетка цели компактная */
-  .g-grid { display:grid; grid-template-columns:repeat(13, minmax(0,1fr)); gap:1.5px;
-            width:100%; max-width:340px; margin:0 auto;
+  /* goal-mid: сетка цели среднего размера */
+  .g-grid { display:grid; grid-template-columns:repeat(13, minmax(0,1fr)); gap:2px;
+            width:100%; max-width:520px; margin:0 auto;
             touch-action:none; user-select:none; -webkit-user-select:none; }
   .g-cell { aspect-ratio:1/1; min-width:0; overflow:hidden; display:flex; align-items:center; justify-content:center;
-            font-size:6.5px; background:#0f172a; border-radius:2px; color:#3f4a63; font-weight:600; letter-spacing:-.3px; }
+            font-size:clamp(7.5px, 1.15vw, 10.5px); background:#0f172a; border-radius:3px;
+            color:#3f4a63; font-weight:700; letter-spacing:-.2px; }
   .g-cell.his { background:#3b2a63; color:#c4b5fd; }
   .g-cell.sel { background:#1d4ed8; color:#fff; }
   .g-cell.blocked { opacity:.3; }
@@ -176,7 +177,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-9 · залитые карты 4-цветной колоды</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-10 · сетка цели среднего размера</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
