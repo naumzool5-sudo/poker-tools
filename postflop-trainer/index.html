@@ -161,7 +161,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-4 · история раздачи с размерами</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-5 · единый формат истории</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1229,6 +1229,43 @@ const POS2 = ["SB", "BB"];
 
 let parsedSpot = null;
 
+function describeActJs(kind, rest) {
+  if (kind === "folds") return "фолд";
+  if (kind === "checks") return "чек";
+  if (kind === "calls") {
+    const a = rest.match(/\$([\d.]+)/);
+    if (!a) return "колл";
+    const v = a[1];
+    return "колл $" + v + (parseFloat(v) <= 0.02 ? " (лимп)" : "");
+  }
+  if (kind === "bets") {
+    const a = rest.match(/\$([\d.]+)/);
+    return a ? "бет $" + a[1] : "бет";
+  }
+  const to = rest.match(/to \$([\d.]+)/);
+  const amt = rest.match(/\$([\d.]+)/);
+  if (rest.includes("all-in")) return to ? "олл-ин до $" + to[1] : "олл-ин";
+  return to ? "рейз до $" + to[1] : (amt ? "рейз $" + amt[1] : "рейз");
+}
+
+function joinActs(acts) {
+  return acts.map(a => a.who + " — " + a.what).join("; ");
+}
+
+function renderHistory(streets, cur) {
+  const out = [];
+  streets.forEach(st => {
+    if (!st.acts.length) return;
+    out.push(st.ru === "Префлоп" ? "Префлоп: " + joinActs(st.acts)
+                                 : st.ru + " " + st.cards + ": " + joinActs(st.acts));
+  });
+  if (cur) {
+    const head = cur.ru + (cur.cards ? " " + cur.cards : "") + ": ";
+    out.push(head + (cur.acts.length ? joinActs(cur.acts) + ". " : "") + "Твой ход.");
+  }
+  return out.join("\n");
+}
+
 function parseHandText(text) {
   const idm = text.match(/Poker Hand #(\w+)/);
   if (!idm) return null;
@@ -1237,10 +1274,12 @@ function parseHandText(text) {
   const holeM = text.match(/Dealt to Hero \[([^\]]+)\]/);
   const hole = holeM ? holeM[1].trim() : "";
 
-  // места и кнопка -> позиция
-  const seats = [...text.matchAll(/Seat (\d+): (\w+) \(\$[\d.]+ in chips\)/g)].map(m => ({ n: +m[1], name: m[2] }));
+  const seats = [...text.matchAll(/Seat (\d+): (\w+) \(\$[\d.]+ in chips\)/g)]
+    .map(m => ({ n: +m[1], name: m[2] }));
   const btnM = text.match(/Seat #(\d+) is the button/);
+
   let position = "";
+  const labels = {};
   if (seats.length && btnM) {
     const btn = +btnM[1];
     const maxSeat = Math.max(...seats.map(x => x.n));
@@ -1248,79 +1287,84 @@ function parseHandText(text) {
     for (let k = 1; k <= maxSeat; k++) {
       const n = ((btn - 1 + k) % maxSeat) + 1;
       const seat = seats.find(x => x.n === n);
-      if (seat) order.push(seat.name);
+      if (seat) order.push(seat);
     }
-    const labels = { 6: POS6, 5: POS5, 4: POS4, 3: POS3, 2: POS2 }[order.length] || order.map((_, i) => "P" + i);
-    const hi = order.indexOf("Hero");
-    position = hi >= 0 ? labels[hi] : "";
+    const labelsArr = { 6: POS6, 5: POS5, 4: POS4, 3: POS3, 2: POS2 }[order.length] || order.map((_, i) => "P" + i);
+    order.forEach((seat, i) => {
+      const pos = labelsArr[i] || "";
+      labels[seat.name] = seat.name === "Hero" ? "ты" : (pos || seat.name.slice(0, 5));
+    });
+    const hi = order.findIndex(x => x.name === "Hero");
+    position = hi >= 0 ? labelsArr[hi] : "";
   }
 
   const stackM = text.match(/Seat \d+: Hero \(\$([\d.]+) in chips\)/);
   const stack = stackM ? +stackM[1] : 0;
 
-  // улицы и доски
-  const boards = {};
-  let street = "PRE";
-  const lines = text.split(/\r?\n/);
-  const hist = [];
-  let committed = {};
+  const RU = { FLOP: "Флоп", TURN: "Тёрн", RIVER: "Ривер" };
+  const streets = [];
+  let cur = { ru: "Префлоп", cards: "", acts: [] };
   let board = "";
+  const boards = {};
   const decisions = [];
+  const committed = {};
 
-  for (const line of lines) {
+  for (const line of text.split(/\r?\n/)) {
     const sm = line.match(/^\*\*\* (?:FIRST |SECOND )?(FLOP|TURN|RIVER|SHOWDOWN|SUMMARY) \*\*\*(.*)$/);
     if (sm) {
-      street = sm[1];
-      const allBrackets = [...sm[2].matchAll(/\[([^\]]*)\]/g)].map(x => x[1].trim());
-      if (["FLOP", "TURN", "RIVER"].includes(street) && allBrackets.length) {
-        const cards = allBrackets.join(" ").split(/\s+/).filter(Boolean);
-        boards[street] = cards.join(" ");
-        board = boards[street];
-      }
+      if (cur.acts.length) streets.push(cur);
+      if (sm[1] === "SHOWDOWN" || sm[1] === "SUMMARY") { cur = null; break; }
+      const brackets = [...sm[2].matchAll(/\[([^\]]*)\]/g)].map(x => x[1].trim());
+      const cards = brackets.join(" ").split(/\s+/).filter(Boolean);
+      cur = {
+        ru: RU[sm[1]],
+        cards: sm[1] === "FLOP" ? cards.slice(0, 3).join(" ") : (cards[cards.length - 1] || ""),
+        acts: []
+      };
+      boards[sm[1]] = brackets.join(" ").trim();
+      board = boards[sm[1]];
       continue;
     }
-    if (!["PRE", "FLOP", "TURN", "RIVER"].includes(street)) continue;
-    if (!line.trim()) continue;
+    if (!cur) continue;
 
-    const heroAct = line.match(/^Hero: (checks|bets|calls|raises|folds)(?:[^$]*\$([\d.]+))?(?: to \$([\d.]+))?/);
-    if (heroAct && street !== "PRE") {
-      decisions.push({
-        street,
-        board,
-        pot: +Object.values(committed).reduce((a, b) => a + b, 0).toFixed(2),
-        action: heroAct[1],
-        history: hist.slice(-12).join("\n")
-      });
-    }
-
-    const post = line.match(/^(\w+): posts (?:small|big) blind \$([\d.]+)/);
+    const blind = line.match(/^(\w+): posts (?:small|big) blind \$([\d.]+)/);
     const bet = line.match(/^(\w+): bets \$([\d.]+)/);
     const raise = line.match(/^(\w+): raises \$([\d.]+) to \$([\d.]+)/);
     const call = line.match(/^(\w+): calls \$([\d.]+)/);
-    if (post) committed[post[1]] = (committed[post[1]] || 0) + +post[2];
+    if (blind) committed[blind[1]] = (committed[blind[1]] || 0) + +blind[2];
     else if (bet) committed[bet[1]] = (committed[bet[1]] || 0) + +bet[2];
     else if (raise) committed[raise[1]] = +raise[3];
     else if (call) committed[call[1]] = (committed[call[1]] || 0) + +call[2];
 
-    if (!line.startsWith("Dealt to") && !line.startsWith("Seat ") && !line.startsWith("Table ")) hist.push(line);
+    const heroAct = line.match(/^Hero: (checks|bets|calls|raises|folds)(.*)$/);
+    const anyAct = line.match(/^(\w+): (folds|checks|calls|bets|raises)(.*)$/);
+
+    if (heroAct && cur.ru !== "Префлоп") {
+      decisions.push({
+        street: Object.keys(RU).find(k => RU[k] === cur.ru) || "FLOP",
+        board: board,
+        pot: +Object.values(committed).reduce((a, b) => a + b, 0).toFixed(2),
+        action: heroAct[1],
+        history: renderHistory(streets, cur)
+      });
+    } else if (anyAct) {
+      cur.acts.push({
+        who: labels[anyAct[1]] || anyAct[1],
+        what: describeActJs(anyAct[2], anyAct[3] || "")
+      });
+    }
   }
 
-  // кто остался в раздаче к флопу (кроме Hero)
-  const preBlock = (text.split(/\*\*\* FLOP \*\*\*/)[0] || "");
-  const foldedPre = new Set([...preBlock.matchAll(/^(\w+): folds/gm)].map(m => m[1]));
-  const inPre = new Set([...preBlock.matchAll(/^(\w+): (?:calls|raises|bets) \$/gm)].map(m => m[1]));
-  const heroPos = position === "EP" ? "UTG" : position;
-  const heroIdx2 = RING.indexOf(heroPos);
-  const labelOf = {};
-  if (heroIdx2 >= 0) SLOTS.forEach((_, i) => { labelOf[i] = RING[(heroIdx2 + i) % RING.length]; });
-
-  const order = Object.values(labelOf);
-  const seatNames = [...text.matchAll(/Seat (\d+): (\w+) \(/g)].map(m => m[2]);
-  const posByName = {};
-  seats.forEach((s2, i2) => { posByName[s2.name] = order[i2] || ""; });
-
-  const villains = [...inPre].filter(n => n !== "Hero" && !foldedPre.has(n))
-    .map(n => (posByName[n] === "UTG" ? "EP" : posByName[n])).filter(Boolean);
+  const preText = (text.split(/\*\*\* FLOP \*\*\*/)[0] || "");
+  const foldedPre = new Set([...preText.matchAll(/^(\w+): folds/gm)].map(m => m[1]));
+  const inPre = new Set([...preText.matchAll(/^(\w+): (?:calls|raises|bets) \$/gm)].map(m => m[1]));
+  const villains = [...inPre]
+    .filter(n => n !== "Hero" && !foldedPre.has(n))
+    .map(n => {
+      const lab = labels[n] || "";
+      return lab === "ты" ? "" : lab;
+    })
+    .filter(Boolean);
 
   return { id, hole, position, stack, decisions, boards, villains };
 }
