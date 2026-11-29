@@ -99,7 +99,8 @@
                background: #1b2440; color: var(--muted); cursor: pointer; }
   .range-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
   /* range-grid-fix: сетка строго в ширину панели */
-  .range-grid { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; width: 100%; }
+  .range-grid { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; width: 100%;
+                touch-action: none; user-select: none; -webkit-user-select: none; }
   .range-box { overflow-x: hidden; }
   .pc { aspect-ratio: 1/1; min-width: 0; overflow: hidden; display: flex; align-items: center; justify-content: center;
         font-size: 7.5px; border-radius: 3px; background: #18213a; color: #475569; font-weight: 600; letter-spacing: -0.2px; }
@@ -563,7 +564,7 @@ function totalCombos(entry) {
 
 /* narrow-simple: один режим сужения */
 function narrowHintText() {
-  return "Тапни по руке — она уйдёт из диапазона. Тапни ещё раз — вернётся.";
+  return "Зажми и веди по рукам — они уйдут из диапазона. Одиночный тап тоже работает.";
 }
 
 function narrowResultSets() {
@@ -607,14 +608,49 @@ function renderNarrowGrid() {
     `Комбо у него: <b>${base}</b> → осталось: <b>${left}</b>` +
     (narrowState.marked.size ? ` · убрано рук: <b>${narrowState.marked.size}</b>` : "");
 
-  const baseSet = new Set([...entry.three, ...entry.call]);
-  box.querySelectorAll(".pc").forEach(cell => cell.addEventListener("click", () => {
-    const h = cell.dataset.hand;
-    if (!baseSet.has(h)) return;
-    if (narrowState.marked.has(h)) narrowState.marked.delete(h);
-    else narrowState.marked.add(h);
-    renderNarrowGrid();
-  }));
+  if (!box.dataset.paintBound) {
+    box.dataset.paintBound = "1";
+    const baseSetOf = () => new Set([...narrowState.entry.three, ...narrowState.entry.call]);
+    const cellAt = (e) => {
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      return el && el.closest ? el.closest(".pc") : null;
+    };
+    const applyHand = (hand, value) => {
+      if (value) narrowState.marked.add(hand);
+      else narrowState.marked.delete(hand);
+    };
+
+    box.addEventListener("pointerdown", (e) => {
+      const c = e.target.closest(".pc");
+      if (!c || !narrowState) return;
+      const hand = c.dataset.hand;
+      if (!baseSetOf().has(hand)) return;
+      narrowState.paint = !narrowState.marked.has(hand);
+      applyHand(hand, narrowState.paint);
+      e.preventDefault();
+      renderNarrowGrid();
+    });
+
+    box.addEventListener("pointermove", (e) => {
+      if (narrowState.paint === undefined) return;
+      const c = cellAt(e);
+      if (!c) return;
+      const hand = c.dataset.hand;
+      if (!baseSetOf().has(hand)) return;
+      if (narrowState.marked.has(hand) !== narrowState.paint) {
+        applyHand(hand, narrowState.paint);
+        e.preventDefault();
+        renderNarrowGrid();
+      }
+    });
+
+    window.addEventListener("pointerup", () => {
+      if (narrowState) narrowState.paint = undefined;
+    });
+    window.addEventListener("pointercancel", () => {
+      if (narrowState) narrowState.paint = undefined;
+    });
+  }
 }
 
 function openRangeModal(pos, spotIdx) {
@@ -640,7 +676,7 @@ function openRangeModal(pos, spotIdx) {
     `<button class="range-tab" data-tab="${i}">${e.label}</button>`).join("");
 
   const draw = (i) => {
-    narrowState = { entry: list[i], marked: new Set(), spot: spot, pos: pos };
+    narrowState = { entry: list[i], marked: new Set(), spot: spot, pos: pos, paint: undefined };
     renderNarrowGrid();
     document.querySelectorAll(".range-tab").forEach((b, k) => b.classList.toggle("active", k === i));
   };
