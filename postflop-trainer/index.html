@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-13 · цель только после реального сужения</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-14 · лимп-пот без сужения</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1521,7 +1521,26 @@ function handsOfOthers(key) {
   return set;
 }
 
+/* LIMP_RANGE: с чем обычно входят лимпом (без рук, которые рейзят) */
+const LIMP_RANGE_TEXT = "22-JJ, A2s-AJs, KTs-KQs, QTs-QJs, JTs, T9s, 98s, 87s, 76s, 65s, 54s, ATo-AJo, KTo-KJo, QTo-QJo, JTo, A2o-A9o, K9o, Q9o, J9o, T9o";
+let LIMP_RANGE = null;
+
+function limpRange() {
+  if (!LIMP_RANGE) LIMP_RANGE = expandRange(LIMP_RANGE_TEXT);
+  return LIMP_RANGE;
+}
+
+function isLimpPot(spot) {
+  return /лимп/i.test(spot.hist || "");
+}
+
 function hisRangeForSpot(spot) {
+  if (isLimpPot(spot)) {
+    const hands = limpRange();
+    const dead = boardDead(spot.board || "");
+    const combos = hands.reduce((sum, h) => sum + handCombos(h, dead), 0);
+    return { hands: hands, combos: combos, note: "лимп-пот, диапазон приблизительный" };
+  }
   const villain = (spot.villains && spot.villains[0]) || "";
   const rec = (state.narrowed || []).filter(n =>
     n.hand === spot.id && (!villain || n.villain === villain) && (n.kept || []).length && n.leftCombos < n.baseCombos
@@ -1657,7 +1676,8 @@ function renderGoalBlock() {
       </div>
     </div>`;
   }).join("") +
-  `<div class="gnote">В его спектре: ${his.hands.length} рук · ${his.combos} комбо (${his.note}). Не разложено: ${Math.max(0, his.hands.length - new Set([...goalState.call.hands, ...goalState.fold.hands, ...goalState.raise.hands]).size)} рук.</div>`;
+  `<div class="gnote">В его спектре: ${his.hands.length} рук · ${his.combos} комбо (${his.note}). Не разложено: ${Math.max(0, his.hands.length - new Set([...goalState.call.hands, ...goalState.fold.hands, ...goalState.raise.hands]).size)} рук.` +
+  (isLimpPot(spot) ? " Он вошёл лимпом — диапазона открытия здесь нет, сужать нечего." : "") + `</div>`;
 
   box.querySelectorAll(".act-head2").forEach(h => {
     h.addEventListener("click", () => {
