@@ -240,13 +240,8 @@
     <div id="range-grid" class="range-grid"></div>
     <div id="range-legend" class="score" style="margin-top:8px;"></div>
     <div class="btns" style="margin-top:10px;">
-      <button class="plain" id="narrow-btn" style="flex:1;">✂️ Сузить по его линии</button>
-      <button class="primary hidden" id="narrow-save" style="flex:1;">Сохранить сужение</button>
-    </div>
-    <div id="narrow-mode" class="btns hidden" style="margin-top:8px;">
-      <button class="plain" id="mode-remove" style="flex:1;">🚫 Убираю руки</button>
-      <button class="plain" id="mode-keep" style="flex:1;">✅ Оставляю только эти</button>
-      <button class="plain" id="narrow-reset" style="flex:0 0 auto;">Сброс</button>
+      <button class="primary" id="narrow-save" style="flex:1;">Сохранить сужение</button>
+      <button class="plain" id="narrow-reset" style="flex:0 0 auto;">Вернуть всё</button>
     </div>
     <div id="narrow-info" class="score" style="margin-top:6px;"></div>
   </div>
@@ -566,20 +561,14 @@ function totalCombos(entry) {
   return combosOf(entry.three, new Set()) + combosOf(entry.call, new Set());
 }
 
+/* narrow-simple: один режим сужения */
 function narrowHintText() {
-  return narrowState.mode === "keep"
-    ? "Режим: оставляю ТОЛЬКО отмеченные руки. Всё остальное — серая зона."
-    : "Режим: отмечаю руки, которые выкидываю. Всё остальное остаётся в диапазоне.";
+  return "Тапни по руке — она уйдёт из диапазона. Тапни ещё раз — вернётся.";
 }
 
 function narrowResultSets() {
   const e = narrowState.entry;
   const base = new Set([...e.three, ...e.call]);
-  if (narrowState.mode === "keep") {
-    const kept = new Set(narrowState.marked);
-    const removed = [...base].filter(h => !kept.has(h));
-    return { kept, removed };
-  }
   const removed = new Set(narrowState.marked);
   const kept = new Set([...base].filter(h => !removed.has(h)));
   return { kept, removed };
@@ -600,8 +589,7 @@ function renderNarrowGrid() {
       let st = "";
       if (entry.three.has(hand)) st = "st-three";
       else if (entry.call.has(hand)) st = "st-call";
-      const res = narrowResultSets();
-      if (res.removed.has(hand)) st += " cut";
+      if (narrowState.marked.has(hand)) st += " cut";
       cells.push(`<div class="pc ${cls} ${st}" data-hand="${hand}">${hand}</div>`);
     }
   }
@@ -616,8 +604,8 @@ function renderNarrowGrid() {
     (entry.call.size ? " · колл: " + entry.call.size + " рук" : "");
   document.getElementById("narrow-info").innerHTML =
     `<div style="color:#93c5fd; margin-bottom:4px;">${narrowHintText()}</div>` +
-    `Комбо в его диапазоне: <b>${base}</b> → после сужения: <b>${left}</b>` +
-    ` · отмечено рук: <b>${narrowState.marked.size}</b>`;
+    `Комбо у него: <b>${base}</b> → осталось: <b>${left}</b>` +
+    (narrowState.marked.size ? ` · убрано рук: <b>${narrowState.marked.size}</b>` : "");
 
   const baseSet = new Set([...entry.three, ...entry.call]);
   box.querySelectorAll(".pc").forEach(cell => cell.addEventListener("click", () => {
@@ -635,9 +623,6 @@ function openRangeModal(pos, spotIdx) {
   if (!modal) return;
 
   document.getElementById("narrow-info").textContent = "";
-  document.getElementById("narrow-save").classList.add("hidden");
-  document.getElementById("narrow-btn").classList.remove("hidden");
-  document.getElementById("narrow-btn").disabled = true;
 
   if (!list.length) {
     document.getElementById("range-title").textContent = pos;
@@ -655,10 +640,9 @@ function openRangeModal(pos, spotIdx) {
     `<button class="range-tab" data-tab="${i}">${e.label}</button>`).join("");
 
   const draw = (i) => {
-    narrowState = { entry: list[i], marked: new Set(), mode: "remove", spot: spot, pos: pos };
+    narrowState = { entry: list[i], marked: new Set(), spot: spot, pos: pos };
     renderNarrowGrid();
     document.querySelectorAll(".range-tab").forEach((b, k) => b.classList.toggle("active", k === i));
-    document.getElementById("narrow-btn").disabled = false;
   };
 
   document.getElementById("range-tabs").querySelectorAll(".range-tab").forEach(b => {
@@ -1359,75 +1343,10 @@ bootQuiz();
 initListToggle();
 initAddPanel();
 
-function syncModeButtons() {
-  const mode = narrowState ? narrowState.mode : "remove";
-  const a = document.getElementById("mode-remove");
-  const b = document.getElementById("mode-keep");
-  a.style.borderColor = mode === "remove" ? "#3b82f6" : "var(--line)";
-  a.style.color = mode === "remove" ? "#93c5fd" : "var(--text)";
-  b.style.borderColor = mode === "keep" ? "#10b981" : "var(--line)";
-  b.style.color = mode === "keep" ? "#6ee7b7" : "var(--text)";
-}
-
-document.getElementById("narrow-btn").addEventListener("click", () => {
-  if (!narrowState) return;
-  document.getElementById("narrow-btn").classList.add("hidden");
-  document.getElementById("narrow-save").classList.remove("hidden");
-  document.getElementById("narrow-mode").classList.remove("hidden");
-  syncModeButtons();
-  renderNarrowGrid();
-});
-
-document.getElementById("mode-remove").addEventListener("click", () => {
-  if (!narrowState) return;
-  narrowState.mode = "remove";
-  syncModeButtons();
-  renderNarrowGrid();
-});
-
-document.getElementById("mode-keep").addEventListener("click", () => {
-  if (!narrowState) return;
-  narrowState.mode = "keep";
-  syncModeButtons();
-  renderNarrowGrid();
-});
-
 document.getElementById("narrow-reset").addEventListener("click", () => {
   if (!narrowState) return;
   narrowState.marked = new Set();
   renderNarrowGrid();
-});
-
-document.getElementById("narrow-save").addEventListener("click", () => {
-  if (!narrowState) return;
-  const e = narrowState.entry;
-  const base = totalCombos(e);
-  const rs = narrowResultSets();
-  const left = combosOf(rs.kept, new Set());
-  const spot = narrowState.spot || {};
-
-  state.narrowed.push({
-    at: new Date().toISOString(),
-    hand: spot.id || "",
-    street: spot.street || "",
-    board: spot.board || "",
-    heroPosition: spot.position || "",
-    villain: narrowState.pos,
-    rangeLabel: e.label,
-    baseCombos: base,
-    leftCombos: left,
-    kept: [...rs.kept],
-    removed: [...rs.removed],
-    mode: narrowState.mode
-  });
-  if (state.narrowed.length > 200) state.narrowed = state.narrowed.slice(-200);
-
-  saveState();
-  cloudPush(true);
-  document.getElementById("narrow-save").classList.add("hidden");
-  document.getElementById("narrow-btn").classList.remove("hidden");
-  document.getElementById("narrow-info").textContent =
-    `Сохранено: ${left} комбо из ${base} · отправлено в облако`;
 });
 
 document.getElementById("range-close").addEventListener("click", () => {
