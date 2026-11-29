@@ -716,7 +716,8 @@ function renderSpotList() {
   box.innerHTML = SPOTS.map((s, i) => {
     const done = answeredSet.has(i);
     const mine = s.addedBy === "pilot";
-    const del = mine
+    const deletable = !!s.custom;
+    const del = deletable
       ? `<button class="spot-del" data-del="${i}" title="Удалить раздачу"
            style="flex:0 0 34px; border:1px solid #7f1d1d; background:#2a1520; color:#f87171;
                   border-radius:9px; cursor:pointer; font-size:15px; line-height:1;">×</button>`
@@ -750,7 +751,7 @@ function renderSpotList() {
 function deleteSpot(i) {
   const s = SPOTS[i];
   if (!s) return;
-  if (s.addedBy !== "pilot") return alert("Это раздача тренера — её удалить нельзя.");
+  if (!s.custom) return alert("Это встроенная раздача — её удалить нельзя.");
   if (!confirm(`Удалить раздачу ${s.id} (${s.street}, ${s.board})?`)) return;
 
   state.custom = (state.custom || []).filter(x => !(x.id === s.id && x.street === s.street && x.board === s.board));
@@ -778,7 +779,7 @@ function render() {
   app.innerHTML = `
     <div class="card-panel">
       <div style="display:flex; justify-content:space-between; color:var(--muted); font-size:12px; margin-bottom:8px;">
-        <span>${s.id} <span style="color:${s.addedBy === "pilot" ? "#93c5fd" : "#9ca3af"};">· ${s.addedBy === "pilot" ? "моя раздача" : "раздача тренера"}</span>${(s.villains && s.villains.length) ? ` <span style="color:#fca5a5;">· против ${s.villains.join(", ")}</span>` : ""}</span><span class="tag">${s.street}</span>
+        <span>${s.id} <span style="color:${s.addedBy === "pilot" ? "#93c5fd" : "#9ca3af"};">· ${s.addedBy === "pilot" ? "моя раздача" : "от тренера"}</span>${(s.villains && s.villains.length) ? ` <span style="color:#fca5a5;">· против ${s.villains.join(", ")}</span>` : ""}</span><span class="tag">${s.street}</span>
       </div>
       ${tableHtml(s)}
       <div class="hist">${s.hist}</div>
