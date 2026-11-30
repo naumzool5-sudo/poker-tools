@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-9 · эталон пятой уточнён</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-10 · разметка = поведение соперника</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1233,7 +1233,7 @@ function render() {
         ${s.options.map(o => `<button class="opt" data-opt="${o}">${o}</button>`).join("")}
       </div>
 
-      <label>Цель ставки</label>
+      <label>Что он сделает с моей ставкой</label>
       <div id="goalBlock" class="gblock"></div>
       <input type="text" id="goal" class="hidden-input" autocomplete="off">
 
@@ -1805,10 +1805,11 @@ function updateAddCount() {
 
 
 /* ---------- цель из спектра соперника + план по ветвям ---------- */
+/* behaviourLabels: действия — это его поступки, не мои желания */
 const GOAL_ACTIONS = [
-  { key: "call", title: "Колл" },
-  { key: "fold", title: "Фолд" },
-  { key: "raise", title: "Рейз" }
+  { key: "call", title: "Заколлит" },
+  { key: "fold", title: "Сбросит" },
+  { key: "raise", title: "Ответит рейзом" }
 ];
 let goalState = { call: { on: false, hands: [] }, fold: { on: false, hands: [] }, raise: { on: false, hands: [] } };
 let planState = { ifCheck: "", ifFacing: "", cards: [] };
@@ -2025,7 +2026,8 @@ function renderGoalBlock() {
   const heroPos = spot.position || "";
   const villain = (spot.villains && spot.villains[0]) || "соперник";
   const boardTxt = spot.board || "";
-  const headInfo = `<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; font-size:12.5px;">
+  const headInfo = `<div class="gnote" style="margin-bottom:8px;">Отмечай его руки по тому, <b>что он сделает</b>: эти заколлит, эти сбросит, эти ответит рейзом. Не то, что ты хотел бы, а его поведение.</div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; font-size:12.5px;">
       <span style="background:#0f172a; border:1px solid var(--line); border-radius:999px; padding:3px 9px;">ты ${heroPos}</span>
       <span style="background:#3b2a63; border:1px solid #6d28d9; border-radius:999px; padding:3px 9px; color:#ddd6fe;">он ${villain}</span>
       <span class="board-pill" style="border:1px solid #cbd5e1; border-radius:999px; padding:3px 9px; letter-spacing:.5px; font-weight:600;">${suitHtml(boardTxt)}</span>
