@@ -1,4 +1,4 @@
-const CACHE_NAME = 'postflop-trainer-v31';
+const CACHE_NAME = 'postflop-trainer-v32';
 const ASSETS = [
   './index.html',
   './manifest.json',
