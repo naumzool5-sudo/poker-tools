@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-2 · фолд не требует плана</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-3 · сброс сохранённого сужения</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -291,6 +291,7 @@
     <div class="btns" style="margin-top:10px;">
       <button class="primary" id="narrow-save" style="flex:1;">Сохранить сужение</button>
       <button class="plain" id="narrow-reset" style="flex:0 0 auto;">Вернуть всё</button>
+      <button class="plain" id="narrow-clear" style="flex:0 0 auto; border-color:#7f1d1d; color:#fca5a5;">Сбросить сохранённое</button>
     </div>
     <label style="margin-top:8px;">Зачем сузил (кратко)</label>
     <select id="narrow-purpose" style="width:100%; padding:9px; border-radius:9px; background:#18213a; color:var(--text); border:1px solid var(--line); font-size:14px;">
@@ -1924,6 +1925,7 @@ function renderGoalBlock() {
       </div>
     </div>`;
   }).join("") +
+  (!his.free && his.combos !== undefined ? `<div class="gnote" style="margin-top:4px;"><a href="#" id="goal-clear" style="color:#93c5fd;">сбросить сохранённое сужение</a></div>` : "") +
   (his.free
     ? `<div class="gnote">Он вошёл лимпом — диапазона открытия нет, сужать нечего. Размечай руки по линии: сколько отдал в колл (${goalState.call.hands.length}), сколько в фолд (${goalState.fold.hands.length}), сколько в рейз (${goalState.raise.hands.length}).</div>`
     : `<div class="gnote">В его спектре: ${his.hands.length} рук · ${his.combos} комбо (${his.note}). Не разложено: ${Math.max(0, his.hands.length - new Set([...goalState.call.hands, ...goalState.fold.hands, ...goalState.raise.hands]).size)} рук.</div>`);
@@ -1936,6 +1938,15 @@ function renderGoalBlock() {
     });
   });
   box.querySelectorAll(".g-grid").forEach(g => paintGrid(g, g.dataset.grid));
+
+  const clearLink = document.getElementById("goal-clear");
+  if (clearLink) {
+    clearLink.addEventListener("click", (e) => {
+      e.preventDefault();
+      const n = clearNarrowing();
+      if (n) renderGoalBlock();
+    });
+  }
 
   const gInput = document.getElementById("goal");
   if (gInput) gInput.value = composeGoal();
@@ -2096,6 +2107,27 @@ document.getElementById("narrow-reset").addEventListener("click", () => {
   if (!narrowState) return;
   narrowState.marked = new Set();
   renderNarrowGrid();
+});
+
+/* clearNarrowing: удаляет сохранённое сужение по этой раздаче и сопернику */
+function clearNarrowing() {
+  const spot = SPOTS[idx] || {};
+  const villain = (spot.villains && spot.villains[0]) || "";
+  const before = (state.narrowed || []).length;
+  state.narrowed = (state.narrowed || []).filter(n =>
+    !(n.hand === spot.id && (!villain || n.villain === villain)));
+  const removed = before - state.narrowed.length;
+  saveState();
+  cloudPush(true);
+  if (typeof renderGoalBlock === "function") renderGoalBlock();
+  return removed;
+}
+
+document.getElementById("narrow-clear").addEventListener("click", () => {
+  const n = clearNarrowing();
+  const info = document.getElementById("narrow-info");
+  if (info) info.textContent = n ? `Сужение сброшено (удалено записей: ${n}). Сужение заново — с чистого листа.` : "Сохранённых сужений по этой раздаче нет.";
+  if (narrowState) { narrowState.marked = new Set(); renderNarrowGrid(); }
 });
 
 document.getElementById("narrow-save").addEventListener("click", () => {
