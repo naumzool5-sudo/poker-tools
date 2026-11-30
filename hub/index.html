@@ -190,7 +190,7 @@
   <!-- Вкладка 1: Старт -->
   <div id="tab-start" class="tab-content active">
     <h2>Доброе утро, боец!</h2>
-    <p style="color:#64748b; font-size:11px; margin:-6px 0 10px;">Версия Хаба 29.11-11 · тренажёр 29.11-11</p>
+    <p style="color:#64748b; font-size:11px; margin:-6px 0 10px;">Версия Хаба 1.12-1 · тренажёр 30.11-10</p>
     <p style="color: var(--muted); margin-bottom: 15px;">Ритуал перед стартом сессии. Прочитай, настройся, выдохни.</p>
     <div class="filter-box">
       <p>💡 Философский фильтр</p>
@@ -447,8 +447,8 @@
 
     <div class="progress-block">
       <h3>Динамика</h3>
-      <div id="journal-chart" style="display:flex; align-items:flex-end; gap:6px; height:120px; padding-top:8px;"></div>
-      <p style="color: var(--muted); font-size:11px; margin-top:8px;">Высота столбика — модуль результата сессии. Зелёный — плюс, красный — минус.</p>
+      <div id="journal-chart" style="display:flex; align-items:flex-end; gap:6px; height:170px; padding-top:8px;"></div>
+      <p style="color: var(--muted); font-size:11px; margin-top:8px;">Столбик — модуль результата сессии. Над столбиком деньги, под ним число рук. Зелёный — плюс, красный — минус.</p>
     </div>
   </div>
 
@@ -1049,13 +1049,19 @@
     }
 
     if (chart) {
+      /* chartLabels: столбик + подписи денег и рук */
       const maxAbs = Math.max(...list.map(e => Math.abs(Number(e.net) || 0)), 0.01);
       chart.innerHTML = list.map(e => {
         const v = Number(e.net) || 0;
-        const h = Math.max(4, Math.round(Math.abs(v) / maxAbs * 100));
+        const hh = Math.max(6, Math.round(Math.abs(v) / maxAbs * 78));
         const color = v >= 0 ? '#10b981' : '#ef4444';
-        return `<div title="${e.date}: ${fmt(v)}" style="flex:1; display:flex; flex-direction:column; justify-content:flex-end; height:100%;">
-          <div style="height:${h}%; background:${color}; border-radius:3px 3px 0 0;"></div>
+        const day = String(e.date || '').slice(0, 5);
+        return `<div title="${e.date}: ${fmt(v)} · ${e.hands || 0} рук"
+            style="flex:1; min-width:0; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%;">
+          <div style="font-size:10.5px; font-weight:700; color:${color}; margin-bottom:2px; white-space:nowrap;">${fmt(v)}</div>
+          <div style="width:100%; height:${hh}%; background:${color}; border-radius:3px 3px 0 0;"></div>
+          <div style="font-size:10px; color:var(--text); margin-top:3px; white-space:nowrap;">${e.hands || 0} рук</div>
+          <div style="font-size:9.5px; color:var(--muted); white-space:nowrap;">${day}</div>
         </div>`;
       }).join('');
     }
