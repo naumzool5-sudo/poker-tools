@@ -125,7 +125,11 @@
 
   /* Прогресс */
 
-      .journal-list { display: flex; flex-direction: column; gap: 10px; }
+      .jrow { display:grid; grid-template-columns: 52px repeat(7, 1fr); gap:4px; align-items:center;
+          font-size:12px; padding:5px 2px; border-bottom:1px solid #2a3450; }
+  .jrow.jhead { color:var(--muted); font-size:11px; border-bottom:1px solid var(--border); }
+  .jrow .jt { text-align:right; font-variant-numeric:tabular-nums; }
+  .journal-list { display: flex; flex-direction: column; gap: 10px; }
       .journal-card { background: var(--bg, #0b1324); border: 1px solid var(--border, #24304d); border-radius: 10px; padding: 10px 12px; }
       .jc-head { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; font-size: 13px; }
       .jc-head b { font-size: 14px; margin-right: 4px; }
@@ -446,9 +450,17 @@
     </div>
 
     <div class="progress-block">
-      <h3>Динамика</h3>
-      <div id="journal-chart" style="display:flex; align-items:flex-end; gap:6px; height:170px; padding-top:8px;"></div>
-      <p style="color: var(--muted); font-size:11px; margin-top:8px;">Столбик — модуль результата сессии. Над столбиком деньги, под ним число рук. Зелёный — плюс, красный — минус.</p>
+      <h3>Накопленный результат</h3>
+      <div id="journal-curve"></div>
+      <p style="color: var(--muted); font-size:11px; margin-top:8px;">
+        Красная линия — факт: net плюс мой рейк, то есть до рейка. Синяя — после моего рейка.
+        Разрыв между ними — то, что забирает рейк.
+      </p>
+    </div>
+
+    <div class="progress-block">
+      <h3>Сессии в цифрах</h3>
+      <div id="journal-chart"></div>
     </div>
   </div>
 
@@ -1048,22 +1060,67 @@
         + (badKnown ? ` · ставок без цели: <b>${bad}</b> за ${badKnown} сессий` : '');
     }
 
+    /* cumCurve: накопительный результат — до рейка и после */
+    const curve = document.getElementById('journal-curve');
+    if (curve) {
+      let accNet = 0, accPre = 0;
+      const points = list.map(e => {
+        const net = Number(e.net) || 0;
+        const rakeMine = Number(e.rake) || 0;
+        accNet += net;
+        accPre += net + rakeMine;
+        return { date: e.date || '', net: accNet, pre: accPre };
+      });
+
+      const all = points.flatMap(p => [p.net, p.pre, 0]);
+      const min = Math.min(...all), max = Math.max(...all);
+      const span = (max - min) || 1;
+      const W = 640, H = 160, pad = 8;
+
+      const x = i => pad + (points.length === 1 ? (W - 2 * pad) / 2 : i * (W - 2 * pad) / (points.length - 1));
+      const y = v => pad + (max - v) / span * (H - 2 * pad);
+
+      const path = key => points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).join(' ');
+      const zeroY = y(0).toFixed(1);
+      const last = points[points.length - 1];
+
+      curve.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto;">
+          <line x1="${pad}" y1="${zeroY}" x2="${W - pad}" y2="${zeroY}" stroke="#475569" stroke-dasharray="4 4" stroke-width="1"/>
+          <path d="${path('pre')}" fill="none" stroke="#ef4444" stroke-width="2"/>
+          <path d="${path('net')}" fill="none" stroke="#3b82f6" stroke-width="2"/>
+          ${points.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.net).toFixed(1)}" r="2.5" fill="#3b82f6"/>`).join('')}
+          ${points.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.pre).toFixed(1)}" r="2.5" fill="#ef4444"/>`).join('')}
+          <text x="${pad}" y="${H - 2}" fill="#94a3b8" font-size="10">${points[0].date.slice(0, 5)}</text>
+          <text x="${W - pad}" y="${H - 2}" fill="#94a3b8" font-size="10" text-anchor="end">${last.date.slice(0, 5)}</text>
+          <text x="${pad + 4}" y="${pad + 10}" fill="#ef4444" font-size="11">до рейка ${fmt(last.pre)}</text>
+          <text x="${pad + 4}" y="${pad + 24}" fill="#3b82f6" font-size="11">после рейка ${fmt(last.net)}</text>
+        </svg>`;
+    }
+
     if (chart) {
-      /* chartLabels: столбик + подписи денег и рук */
-      const maxAbs = Math.max(...list.map(e => Math.abs(Number(e.net) || 0)), 0.01);
-      chart.innerHTML = list.map(e => {
-        const v = Number(e.net) || 0;
-        const hh = Math.max(6, Math.round(Math.abs(v) / maxAbs * 78));
-        const color = v >= 0 ? '#10b981' : '#ef4444';
-        const day = String(e.date || '').slice(0, 5);
-        return `<div title="${e.date}: ${fmt(v)} · ${e.hands || 0} рук"
-            style="flex:1; min-width:0; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%;">
-          <div style="font-size:10.5px; font-weight:700; color:${color}; margin-bottom:2px; white-space:nowrap;">${fmt(v)}</div>
-          <div style="width:100%; height:${hh}%; background:${color}; border-radius:3px 3px 0 0;"></div>
-          <div style="font-size:10px; color:var(--text); margin-top:3px; white-space:nowrap;">${e.hands || 0} рук</div>
-          <div style="font-size:9.5px; color:var(--muted); white-space:nowrap;">${day}</div>
+      /* таблица сессий: bb/100 и мой рейк */
+      const head = `<div class="jrow jhead">
+        <span>Дата</span><span class="jt">Руки</span><span class="jt">Net</span>
+        <span class="jt">bb/100</span><span class="jt">Мой рейк</span><span class="jt">До рейка</span>
+        <span class="jt">Состояние</span><span class="jt">Без цели</span></div>`;
+      const rows = list.map(e => {
+        const net = Number(e.net) || 0;
+        const hands = Number(e.hands) || 0;
+        const bb = hands ? (net / 0.02) / (hands / 100) : 0;
+        const color = net >= 0 ? '#10b981' : '#ef4444';
+        return `<div class="jrow">
+          <span>${String(e.date || '').slice(0, 5)}</span>
+          <span class="jt">${hands}</span>
+          <span class="jt" style="color:${color};">${fmt(net)}</span>
+          <span class="jt" style="color:${bb >= 0 ? '#10b981' : '#ef4444'};">${bb.toFixed(1)}</span>
+          <span class="jt">$${(Number(e.rake) || 0).toFixed(2)}</span>
+          <span class="jt">${fmt(Number(e.preRake) || 0)}</span>
+          <span class="jt">${e.state || '—'}</span>
+          <span class="jt">${e.noGoal === undefined || e.noGoal === '' ? '—' : e.noGoal}</span>
         </div>`;
       }).join('');
+      chart.innerHTML = head + rows;
     }
   }
 
