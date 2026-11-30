@@ -1067,8 +1067,9 @@
       const points = list.map(e => {
         const net = Number(e.net) || 0;
         const rakeMine = Number(e.rake) || 0;
+        const preKnown = e.preRake !== undefined && e.preRake !== null && e.preRake !== "" ? Number(e.preRake) : null;
         accNet += net;
-        accPre += net + rakeMine;
+        accPre += preKnown === null ? net + rakeMine : preKnown;
         return { date: e.date || '', net: accNet, pre: accPre };
       });
 
