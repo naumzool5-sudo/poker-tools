@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-6 · базовые диапазоны колла и лимпа</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-7 · эталон по мастям и типу действия</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -388,10 +388,20 @@ const BUILTIN_SPOTS = [
     "AKs",
     "AKo",
     "AA"
-   ]
+   ],
+   "mixed": [
+    "ATs",
+    "AJs",
+    "AQs",
+    "KJs",
+    "KTs",
+    "QTs"
+   ],
+   "note": "Хочу колл от Qx/Jx/TT-99 и от дро; рейз — сеты и две пары. Мелкие одномастные тузы — по мастям: с пиками фолдят, с бубнами идут дальше."
   },
   "refQuality": "heuristic",
-  "preflopMode": "rfi"
+  "preflopMode": "rfi",
+  "refAction": "bet"
  },
  {
   "id": "HD3156921463",
@@ -500,10 +510,18 @@ const BUILTIN_SPOTS = [
     "KQs",
     "AKo",
     "AKs"
-   ]
+   ],
+   "mixed": [
+    "A2o",
+    "A3o",
+    "A4o",
+    "A5o"
+   ],
+   "note": "Хочу колл от пар хуже и от дро, фолд — от воздуха. Мелкие офсьют-тузы смешанные: часть коллит по цене, часть фолдит."
   },
   "refQuality": "heuristic",
-  "preflopMode": "limp"
+  "preflopMode": "limp",
+  "refAction": "bet"
  },
  {
   "id": "HD3156989202",
@@ -554,43 +572,31 @@ const BUILTIN_SPOTS = [
    "call": [
     "KTs",
     "KJs",
-    "KQs",
     "K9s",
-    "99",
-    "88",
     "TT",
     "JJ",
-    "77",
-    "66",
-    "T9s",
-    "98s",
+    "QQ",
     "87s",
     "76s",
+    "65s",
     "JTs",
     "QTs",
-    "A9s",
-    "A8s"
+    "T9s"
    ],
    "fold": [
-    "A2s",
-    "A3s",
-    "A4s",
-    "A5s",
-    "A6s",
-    "A7s",
-    "Q7s",
-    "Q6s",
-    "J7s",
-    "T7s",
-    "96s",
-    "85s",
-    "74s",
-    "64s",
-    "K4o",
-    "K3o",
+    "A9o",
+    "A8o",
+    "KTo",
+    "KJo",
+    "QJo",
+    "QTo",
+    "JTo",
     "22",
     "33",
-    "44"
+    "44",
+    "55",
+    "66",
+    "77"
    ],
    "raise": [
     "99",
@@ -599,16 +605,27 @@ const BUILTIN_SPOTS = [
     "76s",
     "T9s",
     "98s",
-    "K9o",
     "K9s",
     "KK",
     "AA",
-    "AKo",
-    "AKs"
-   ]
+    "AKs",
+    "AKo"
+   ],
+   "mixed": [
+    "A2s",
+    "A3s",
+    "A4s",
+    "A5s",
+    "A6s",
+    "A7s",
+    "A8s",
+    "A9s"
+   ],
+   "note": "Ты рейзишь на дровяной доске: хочешь колл от пар хуже и от дро, фолд — от воздуха. A2s–A9s здесь смешанные: с бубнами это флеш-дро и они не фолдят, без бубен — воздух."
   },
   "refQuality": "heuristic",
-  "preflopMode": "call"
+  "preflopMode": "call",
+  "refAction": "raise"
  }
 ];
 /*SPOTS-END*/
@@ -1295,9 +1312,11 @@ function check() {
     };
     let matched = 0, wrongN = 0;
     const mism = [];
+    const allMixed = new Set(Array.from([].concat(ref.mixed || [])));
     ["call", "fold", "raise"].forEach(k => {
       goalState[k].hands.forEach(h => {
         const mine = k;
+        if (allMixed.has(h)) return;         // смешанная рука — не считаем (refMixed)
         const refWhere = whereIs(h, ref);
         if (!refWhere) return;               // в эталоне этой руки нет — не считаем
         if (refWhere === mine) matched++;
@@ -1355,6 +1374,7 @@ function check() {
       <span class="${gOk ? 'ok' : 'no'}">${gOk ? `✅ цель размечена: колл ${nCall} · фолд ${nFold} · рейз ${nRaise}` : '❌ цель не размечена — отметь руки в действиях'}</span>
       ${purposeMatch === null ? "" : `<span class="${purposeMatch ? 'ok' : 'no'}">${purposeMatch ? '✅ совпало с эталоном' : '❌ не совпало с эталоном (' + (refPurpose === 'value' ? 'эталон: хочет колл' : 'эталон: хочет фолд') + ')'}</span>`}
       ${refScore && refScore.pct !== null ? `<span class="${refScore.pct >= 70 ? 'ok' : (refScore.pct >= 50 ? 'mid' : 'no')}">· разметка ${refScore.pct}% (${refScore.matched} из ${refScore.matched + refScore.wrong})</span>` : ""}
+      ${refScore && s.ref && s.ref.note ? `<div style="margin-top:6px; font-size:12.5px; color:#93c5fd;">Эталон: ${s.ref.note}</div>` : ""}
       ${refScore && refScore.mismatches.length ? `<div style="margin-top:6px; font-size:12.5px; color:var(--muted);">${refScore.mismatches.map(m => `«${m.h}» ты в ${({call:'колл',fold:'фолд',raise:'рейз'})[m.mine]}, эталон в ${({call:'колл',fold:'фолд',raise:'рейз'})[m.ref]}`).join(" · ")}</div>` : ""}
       <span style="color:var(--muted);"> · </span>
       <span class="${pOk ? 'ok' : 'mid'}">${isFoldAction ? "✅ план не нужен — фолд" : (pOk ? `✅ план: ${planState.ifCheck} / при агрессии — ${planState.ifFacing}` : `⚠️ план неполный: ${planState.ifCheck ? planState.ifCheck : 'нет решения по улице'}; ${planState.ifFacing ? 'при агрессии — ' + planState.ifFacing : 'нет реакции на агрессию'}`)}</span>
