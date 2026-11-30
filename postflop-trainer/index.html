@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-4 · режим префлопа у каждого спота</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-5 · режим префлопа определяется сам</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1497,6 +1497,41 @@ const POS2 = ["SB", "BB"];
 
 let parsedSpot = null;
 
+/* detectPreflopMode: как соперник вошёл в банк */
+function detectPreflopMode(text) {
+  const pre = String(text || "").split(/\*\*\* FLOP \*\*\*/)[0] || "";
+  const lines = pre.split(/\r?\n/);
+  let raises = [];                 // {who, amount}
+  let limps = [];                  // кто коллил по блайнду
+  let sawRaise = false;
+
+  for (const line of lines) {
+    const m = line.match(/^(\w+): (raises|calls) \$([\d.]+)(?: to \$([\d.]+))?/);
+    if (!m) continue;
+    const who = m[1], act = m[2], amt = parseFloat(m[3] || "0"), to = parseFloat(m[4] || m[3] || "0");
+    if (act === "raises") {
+      raises.push({ who, to });
+      sawRaise = true;
+    } else if (!sawRaise && amt <= 0.03) {
+      limps.push(who);
+    }
+  }
+
+  const villainRaise = raises.find(r => r.who !== "Hero");
+  const heroRaise = raises.find(r => r.who === "Hero");
+
+  if (limps.length && !raises.length) return "limp";
+  if (!villainRaise) return heroRaise ? "call" : "limp";
+  // кто рейзнул первым
+  const firstRaise = raises[0];
+  if (firstRaise.who === "Hero") {
+    // герой открыл, соперник мог 3-бетнуть
+    const villainReRaise = raises.slice(1).find(r => r.who !== "Hero");
+    return villainReRaise ? "3bet" : "call";
+  }
+  return "rfi";   // соперник открыл, герой ответил
+}
+
 function describeActJs(kind, rest) {
   if (kind === "folds") return "фолд";
   if (kind === "checks") return "чек";
@@ -1634,7 +1669,7 @@ function parseHandText(text) {
     })
     .filter(Boolean);
 
-  return { id, hole, position, stack, decisions, boards, villains };
+  return { id, hole, position, stack, decisions, boards, villains, preflopMode: detectPreflopMode(text) };
 }
 
 function streetRu(en) { return { FLOP: "Флоп", TURN: "Тёрн", RIVER: "Ривер" }[en] || "Флоп"; }
@@ -1659,6 +1694,7 @@ function initAddPanel() {
 
     const d = res.decisions[0];
     parsedSpot = {
+      preflopMode: res.preflopMode,
       id: res.id,
       hole: res.hole,
       position: res.position,
