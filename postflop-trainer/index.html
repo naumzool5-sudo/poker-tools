@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 29.11-18 · эталоны разметки на 5 спотов</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-1 · ветви плана по позиции</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1326,7 +1326,7 @@ function check() {
       ${refScore && refScore.pct !== null ? `<span class="${refScore.pct >= 70 ? 'ok' : (refScore.pct >= 50 ? 'mid' : 'no')}">· разметка ${refScore.pct}% (${refScore.matched} из ${refScore.matched + refScore.wrong})</span>` : ""}
       ${refScore && refScore.mismatches.length ? `<div style="margin-top:6px; font-size:12.5px; color:var(--muted);">${refScore.mismatches.map(m => `«${m.h}» ты в ${({call:'колл',fold:'фолд',raise:'рейз'})[m.mine]}, эталон в ${({call:'колл',fold:'фолд',raise:'рейз'})[m.ref]}`).join(" · ")}</div>` : ""}
       <span style="color:var(--muted);"> · </span>
-      <span class="${pOk ? 'ok' : 'mid'}">${pOk ? `✅ план: на чек — ${planState.ifCheck}, на бет — ${planState.ifFacing}` : `⚠️ план неполный: ${planState.ifCheck ? 'на чек — ' + planState.ifCheck : 'нет реакции на чек'}; ${planState.ifFacing ? 'на бет — ' + planState.ifFacing : 'нет реакции на бет'}`}</span>
+      <span class="${pOk ? 'ok' : 'mid'}">${pOk ? `✅ план: ${planState.ifCheck} / при агрессии — ${planState.ifFacing}` : `⚠️ план неполный: ${planState.ifCheck ? planState.ifCheck : 'нет решения по улице'}; ${planState.ifFacing ? 'при агрессии — ' + planState.ifFacing : 'нет реакции на агрессию'}`}</span>
     </div>
     <div style="background:#18213a; border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:10px;">
       <div style="margin-bottom:6px;"><b>Цель эталона:</b> ${s.goal}</div>
@@ -1789,10 +1789,22 @@ function composeGoal() {
   return parts.join("; ");
 }
 
+/* planByPos: кто действует первым на следующей улице */
+const POSTFLOP_ORDER = ["SB", "BB", "UTG", "MP", "CO", "BTN"];
+
+function heroActsLast(spot) {
+  const hero = (spot.position === "EP" ? "UTG" : spot.position) || "";
+  const villain = ((spot.villains && spot.villains[0]) || "").replace("EP", "UTG");
+  const hi = POSTFLOP_ORDER.indexOf(hero);
+  const vi = POSTFLOP_ORDER.indexOf(villain);
+  if (hi < 0 || vi < 0) return true;   // по умолчанию считаем, что герой в позиции
+  return hi > vi;
+}
+
 function composePlan() {
   const parts = [];
-  if (planState.ifCheck) parts.push("если он чекнет — " + planState.ifCheck);
-  if (planState.ifFacing) parts.push("если он поставит — " + planState.ifFacing);
+  if (planState.ifCheck) parts.push("следующая улица: " + planState.ifCheck);
+  if (planState.ifFacing) parts.push("при агрессии — " + planState.ifFacing);
   if (planState.cards.length) parts.push("карта меняет план: " + planState.cards.join(", "));
   return parts.join("; ");
 }
@@ -1922,14 +1934,19 @@ function renderGoalBlock() {
 function renderPlanBlock() {
   const box = document.getElementById("planBlock");
   if (!box) return;
+  const spot = SPOTS[idx] || {};
+  const ip = heroActsLast(spot);
+  const label1 = ip ? "Если он чекнет" : "Моя ставка на следующей улице";
+  const label2 = ip ? "Если он поставит" : "Если он ответит ставкой или рейзом";
+
   const branch = (title, key, opts, multi) => `
     <div class="branchlbl">${title}</div>
     <div class="plrow" data-branch="${key}">
       ${opts.map(o => `<div class="plopt ${(multi ? planState[key].includes(o) : planState[key] === o) ? "on" : ""}" data-v="${o}">${o}</div>`).join("")}
     </div>`;
   box.innerHTML =
-    branch("Если он чекнет", "ifCheck", ["Бет 2/3", "Бет 1/2", "Чек"], false) +
-    branch("Если он поставит", "ifFacing", ["Колл", "Фолд", "Рейз"], false) +
+    branch(label1, "ifCheck", ["Бет 2/3", "Бет 1/2", "Чек"], false) +
+    branch(label2, "ifFacing", ["Колл", "Фолд", "Рейз"], false) +
     branch("Карта меняет план", "cards", ["флеш-карта", "оверкарта", "спарка", "стрит-карта"], true);
 
   box.querySelectorAll(".plrow").forEach(row => {
