@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-5 · режим префлопа определяется сам</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-6 · базовые диапазоны колла и лимпа</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -995,7 +995,23 @@ function renderNarrowGrid() {
 }
 
 function openRangeModal(pos, spotIdx) {
+  const spot0 = SPOTS[spotIdx] || {};
   const list = rangesForPosition(pos);
+
+  /* lineBaseTab: для колла и лимпа первым табом — диапазон этой линии */
+  const mode = preflopModeOf(spot0);
+  if (mode === "call" || mode === "limp") {
+    const base = baseRangeForSpot(spot0, pos);
+    if (base && base.length) {
+      list.unshift({
+        label: mode === "limp" ? "Лимп-диапазон" : "Диапазон колла",
+        kind: "line",
+        three: new Set(base),
+        call: new Set()
+      });
+    }
+  }
+
   const modal = document.getElementById("range-modal");
   if (!modal) return;
 
@@ -1825,16 +1841,58 @@ function freeModeNote(spot) {
   return { title: "без диапазона", text: "Диапазона для сужения здесь нет." };
 }
 
-function hisRangeForSpot(spot) {
-  if (isLimpPot(spot)) {
-    /* limpFree: диапазона нет — разметка по линии */
-    return { free: true, note: "лимп-пот: диапазон широкий и случайный" };
+/* baseRangeForSpot: с чем он реально доходит до флопа в этой линии */
+const LIMP_BASE_TEXT = "22-99, A2s-AJs, K9s-KQs, Q9s-QJs, J8s-JTs, T8s-T9s, 98s, 87s, 76s, 65s, 54s, 43s, 32s, A2o-AJo, K9o-KQo, Q9o-QJo, J8o-JTo, T8o-T9o, 98o, 87o, 76o, 65o, 54o";
+let LIMP_BASE = null;
+
+function limpBase() {
+  if (!LIMP_BASE) LIMP_BASE = Array.from(expandRange(LIMP_BASE_TEXT));
+  return LIMP_BASE;
+}
+
+/* диапазон колла: его оупен минус то, что он 3-бетил бы */
+function callBase(spot, pos) {
+  const hero = (spot.position === "EP" ? "UTG" : spot.position) || "";
+  const open = RANGES_PREFLOP.rfi[pos] ? Array.from(expandRange(RANGES_PREFLOP.rfi[pos])) : [];
+  const three = new Set();
+  const ip = RANGES_PREFLOP["3bet_ip"][pos + " vs " + hero];
+  const oop = RANGES_PREFLOP["3bet_oop"][pos + " vs " + hero];
+  if (ip) Array.from(expandRange(ip)).forEach(h => three.add(h));
+  if (oop) Array.from(expandRange(oop)).forEach(h => three.add(h));
+  return open.filter(h => !three.has(h));
+}
+
+function baseRangeForSpot(spot, pos) {
+  const mode = preflopModeOf(spot);
+  if (mode === "limp") return limpBase();
+  if (mode === "call") {
+    const base = callBase(spot, pos);
+    return base.length ? base : limpBase();
   }
+  return null;
+}
+
+function hisRangeForSpot(spot) {
   const villain = (spot.villains && spot.villains[0]) || "";
-  const rec = (state.narrowed || []).filter(n =>
-    n.hand === spot.id && (!villain || n.villain === villain) && (n.kept || []).length && n.leftCombos < n.baseCombos
+  const saved = (state.narrowed || []).filter(n =>
+    n.hand === spot.id && (!villain || n.villain === villain) && (n.kept || []).length
   ).pop();
-  return rec ? { hands: rec.kept, combos: rec.leftCombos, note: "после сужения" } : null;
+  if (saved) return { hands: saved.kept, combos: saved.leftCombos, note: "по этой линии" };
+
+  /* baseRange: если сужать нечего — берём базовый диапазон линии */
+  const base = baseRangeForSpot(spot, villain);
+  if (base && base.length) {
+    const dead = boardDead(spot.board || "");
+    const combos = base.reduce((sum, h) => sum + handCombos(h, dead), 0);
+    const mode = preflopModeOf(spot);
+    return {
+      hands: base,
+      combos: combos,
+      note: mode === "limp" ? "диапазон лимпа, без сужения" : "диапазон колла, без сужения",
+      preset: true
+    };
+  }
+  return null;
 }
 
 function goalCellHand(i, j) {
@@ -1980,9 +2038,8 @@ function renderGoalBlock() {
     </div>`;
   }).join("") +
   (!his.free && his.combos !== undefined ? `<div class="gnote" style="margin-top:4px;"><a href="#" id="goal-clear" style="color:#93c5fd;">сбросить сохранённое сужение</a></div>` : "") +
-  (his.free
-    ? `<div class="gnote">${freeModeNote(spot).text} Размечай руки по линии: в колл — ${goalState.call.hands.length}, в фолд — ${goalState.fold.hands.length}, в рейз — ${goalState.raise.hands.length}.</div>`
-    : `<div class="gnote">В его спектре: ${his.hands.length} рук · ${his.combos} комбо (${his.note}). Не разложено: ${Math.max(0, his.hands.length - new Set([...goalState.call.hands, ...goalState.fold.hands, ...goalState.raise.hands]).size)} рук.</div>`);
+  `<div class="gnote">В его спектре: ${his.hands.length} рук · ${his.combos} комбо (${his.note}). Разложено: колл ${goalState.call.hands.length} · фолд ${goalState.fold.hands.length} · рейз ${goalState.raise.hands.length}.</div>` +
+  (his.preset ? `<div class="gnote" style="color:#93c5fd;">Сужение не нужно — это базовая линия. Хочешь изменить: ткни в позицию за столом и сохрани свой вариант.</div>` : "");
 
   box.querySelectorAll(".act-head2").forEach(h => {
     h.addEventListener("click", () => {
