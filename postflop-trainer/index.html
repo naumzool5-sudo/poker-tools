@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-7 · эталон по мастям и типу действия</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-8 · AK как дележ</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -607,9 +607,7 @@ const BUILTIN_SPOTS = [
     "98s",
     "K9s",
     "KK",
-    "AA",
-    "AKs",
-    "AKo"
+    "AA"
    ],
    "mixed": [
     "A2s",
@@ -619,9 +617,11 @@ const BUILTIN_SPOTS = [
     "A6s",
     "A7s",
     "A8s",
-    "A9s"
+    "A9s",
+    "AKo",
+    "AKs"
    ],
-   "note": "Ты рейзишь на дровяной доске: хочешь колл от пар хуже и от дро, фолд — от воздуха. A2s–A9s здесь смешанные: с бубнами это флеш-дро и они не фолдят, без бубен — воздух."
+   "note": "Ты рейзишь на дровяной доске: хочешь колл от пар хуже и от дро, фолд — от воздуха. A2s–A9s и AK смешанные: с бубнами — флеш-дро, AK — дележ."
   },
   "refQuality": "heuristic",
   "preflopMode": "call",
