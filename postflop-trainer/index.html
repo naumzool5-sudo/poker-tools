@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-3 · сброс сохранённого сужения</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-4 · режим префлопа у каждого спота</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -390,7 +390,8 @@ const BUILTIN_SPOTS = [
     "AA"
    ]
   },
-  "refQuality": "heuristic"
+  "refQuality": "heuristic",
+  "preflopMode": "rfi"
  },
  {
   "id": "HD3156921463",
@@ -501,7 +502,8 @@ const BUILTIN_SPOTS = [
     "AKs"
    ]
   },
-  "refQuality": "heuristic"
+  "refQuality": "heuristic",
+  "preflopMode": "limp"
  },
  {
   "id": "HD3156989202",
@@ -524,7 +526,8 @@ const BUILTIN_SPOTS = [
   "goal": "Цели нет: AJs без пары и без дро против пот-бета. Платить нечем.",
   "plan": "—",
   "note": "Ошибка была до флопа: против 3-бета больше 10 bb — 4-бет или фолд. Колл «посмотреть флоп» стоил $0.19 и всё равно привёл к фолду.",
-  "refQuality": "none"
+  "refQuality": "none",
+  "preflopMode": "3bet"
  },
  {
   "id": "HD3156875482",
@@ -604,7 +607,8 @@ const BUILTIN_SPOTS = [
     "AKs"
    ]
   },
-  "refQuality": "heuristic"
+  "refQuality": "heuristic",
+  "preflopMode": "call"
  }
 ];
 /*SPOTS-END*/
@@ -1768,8 +1772,21 @@ function limpRange() {
   return LIMP_RANGE;
 }
 
+function preflopModeOf(spot) {
+  if (spot.preflopMode) return spot.preflopMode;
+  return /лимп/i.test(spot.hist || "") ? "limp" : "rfi";
+}
+
 function isLimpPot(spot) {
-  return /лимп/i.test(spot.hist || "");
+  const mode = preflopModeOf(spot);
+  return mode === "limp" || mode === "call";
+}
+
+function freeModeNote(spot) {
+  const mode = preflopModeOf(spot);
+  if (mode === "limp") return { title: "лимп-пот", text: "Он вошёл лимпом — диапазона открытия нет, сужать нечего." };
+  if (mode === "call") return { title: "он вошёл коллом", text: "Он заколлировал оупен — диапазон не открытия, а колла: сужать его по чарту нельзя." };
+  return { title: "без диапазона", text: "Диапазона для сужения здесь нет." };
 }
 
 function hisRangeForSpot(spot) {
@@ -1883,7 +1900,8 @@ function renderGoalBlock() {
   const his = hisRangeForSpot(spot);
 
   if (!his) {
-    box.innerHTML = `<div class="gnote">Сначала сузь его спектр — ткни в позицию за столом и сними руки. Пока спектр не сужен, цель отмечать не из чего.</div>`;
+    box.innerHTML = `<div class="gnote">Сначала сузь его спектр — ткни в позицию за столом и сними руки. Пока спектр не сужен, цель отмечать не из чего.
+      <br><span style="color:var(--muted);">Если сужения нет по делу (он лимпнул или заколлировал) — сбрось требование кнопкой ниже, если она есть, или скажи тренеру.</span></div>`;
     const g = document.getElementById("goal");
     if (g) g.value = "";
     return;
@@ -1927,7 +1945,7 @@ function renderGoalBlock() {
   }).join("") +
   (!his.free && his.combos !== undefined ? `<div class="gnote" style="margin-top:4px;"><a href="#" id="goal-clear" style="color:#93c5fd;">сбросить сохранённое сужение</a></div>` : "") +
   (his.free
-    ? `<div class="gnote">Он вошёл лимпом — диапазона открытия нет, сужать нечего. Размечай руки по линии: сколько отдал в колл (${goalState.call.hands.length}), сколько в фолд (${goalState.fold.hands.length}), сколько в рейз (${goalState.raise.hands.length}).</div>`
+    ? `<div class="gnote">${freeModeNote(spot).text} Размечай руки по линии: в колл — ${goalState.call.hands.length}, в фолд — ${goalState.fold.hands.length}, в рейз — ${goalState.raise.hands.length}.</div>`
     : `<div class="gnote">В его спектре: ${his.hands.length} рук · ${his.combos} комбо (${his.note}). Не разложено: ${Math.max(0, his.hands.length - new Set([...goalState.call.hands, ...goalState.fold.hands, ...goalState.raise.hands]).size)} рук.</div>`);
 
   box.querySelectorAll(".act-head2").forEach(h => {
