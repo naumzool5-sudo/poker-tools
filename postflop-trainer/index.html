@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-1 · ветви плана по позиции</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-2 · фолд не требует плана</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1199,7 +1199,8 @@ function render() {
       <div id="goalBlock" class="gblock"></div>
       <input type="text" id="goal" class="hidden-input" autocomplete="off">
 
-      <label>План на следующую улицу</label>
+      <label id="planLabel">План на следующую улицу</label>
+      <div id="planNote" class="gnote" style="display:none;">План не нужен: фолд закрывает решение. Рука сбрасывается — следующей улицы для неё нет.</div>
       <div id="planBlock" class="gblock"></div>
       <input type="text" id="plan" class="hidden-input" autocomplete="off">
 
@@ -1226,6 +1227,14 @@ function render() {
     document.querySelectorAll(".opt").forEach(x => x.classList.remove("sel"));
     b.classList.add("sel");
     selected = b.dataset.opt;
+    /* foldNoPlan: при фолде план не спрашиваем */
+    const isFold = /фолд/i.test(selected || "");
+    const pb = document.getElementById("planBlock");
+    const pl = document.getElementById("planLabel");
+    const pn = document.getElementById("planNote");
+    if (pb) pb.style.display = isFold ? "none" : "block";
+    if (pl) pl.style.display = isFold ? "none" : "block";
+    if (pn) pn.style.display = isFold ? "block" : "none";
   });
   document.getElementById("check").addEventListener("click", check);
   document.getElementById("next").addEventListener("click", () => { idx++; selected = null; answered = false; render(); });
@@ -1284,7 +1293,8 @@ function check() {
 
   const actOk = hasCorrect ? (selected === s.correct) : null;
   const gOk = totalHands > 0;
-  const pOk = !!(planState.ifCheck && planState.ifFacing);
+  const isFoldAction = /фолд/i.test(selected || "");
+  const pOk = isFoldAction ? true : !!(planState.ifCheck && planState.ifFacing);
 
   answered = true;
   answeredSet.add(idx);
@@ -1326,7 +1336,7 @@ function check() {
       ${refScore && refScore.pct !== null ? `<span class="${refScore.pct >= 70 ? 'ok' : (refScore.pct >= 50 ? 'mid' : 'no')}">· разметка ${refScore.pct}% (${refScore.matched} из ${refScore.matched + refScore.wrong})</span>` : ""}
       ${refScore && refScore.mismatches.length ? `<div style="margin-top:6px; font-size:12.5px; color:var(--muted);">${refScore.mismatches.map(m => `«${m.h}» ты в ${({call:'колл',fold:'фолд',raise:'рейз'})[m.mine]}, эталон в ${({call:'колл',fold:'фолд',raise:'рейз'})[m.ref]}`).join(" · ")}</div>` : ""}
       <span style="color:var(--muted);"> · </span>
-      <span class="${pOk ? 'ok' : 'mid'}">${pOk ? `✅ план: ${planState.ifCheck} / при агрессии — ${planState.ifFacing}` : `⚠️ план неполный: ${planState.ifCheck ? planState.ifCheck : 'нет решения по улице'}; ${planState.ifFacing ? 'при агрессии — ' + planState.ifFacing : 'нет реакции на агрессию'}`}</span>
+      <span class="${pOk ? 'ok' : 'mid'}">${isFoldAction ? "✅ план не нужен — фолд" : (pOk ? `✅ план: ${planState.ifCheck} / при агрессии — ${planState.ifFacing}` : `⚠️ план неполный: ${planState.ifCheck ? planState.ifCheck : 'нет решения по улице'}; ${planState.ifFacing ? 'при агрессии — ' + planState.ifFacing : 'нет реакции на агрессию'}`)}</span>
     </div>
     <div style="background:#18213a; border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:10px;">
       <div style="margin-bottom:6px;"><b>Цель эталона:</b> ${s.goal}</div>
