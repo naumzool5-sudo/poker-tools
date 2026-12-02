@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.12-3 · единые требования к споту</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.12-4 · подписи плана по типу решения</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -2142,9 +2142,20 @@ function renderPlanBlock() {
   const box = document.getElementById("planBlock");
   if (!box) return;
   const spot = SPOTS[idx] || {};
+  /* planLabelsV2: подписи зависят и от позиции, и от типа решения */
   const ip = heroActsLast(spot);
-  const label1 = ip ? "Если он чекнет" : "Моя ставка на следующей улице";
-  const label2 = ip ? "Если он поставит" : "Если он ответит ставкой или рейзом";
+  const heroBets = /^(бет|рейз)/i.test((spot.correct || "").trim());
+  let label1, label2;
+  if (ip) {
+    label1 = "Если он чекнет";
+    label2 = "Если он поставит";
+  } else if (heroBets) {
+    label1 = "Моя ставка на следующей улице";
+    label2 = "Если он ответит ставкой или рейзом";
+  } else {
+    label1 = "Если я чекну";
+    label2 = "Если он поставит";
+  }
 
   const branch = (title, key, opts, multi) => `
     <div class="branchlbl">${title}</div>
