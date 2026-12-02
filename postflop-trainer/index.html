@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 30.11-10 · разметка = поведение соперника</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.12-1 · споты-ответы без разметки</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1332,7 +1332,7 @@ function check() {
   }
 
   const actOk = hasCorrect ? (selected === s.correct) : null;
-  const gOk = totalHands > 0;
+  const gOk = (s.marking === false) ? true : (totalHands > 0);
   const isFoldAction = /фолд/i.test(selected || "");
   const pOk = isFoldAction ? true : !!(planState.ifCheck && planState.ifFacing);
 
@@ -1371,7 +1371,7 @@ function check() {
     <div style="margin-bottom:10px;">
       <span class="${actOk === null ? 'mid' : (actOk ? 'ok' : 'no')}">${actOk === null ? '⚠️ эталон не задан — действие не оцениваю' : (actOk ? '✅ действие верное' : '❌ действие: эталон — ' + s.correct)}</span>
       <span style="color:var(--muted);"> · </span>
-      <span class="${gOk ? 'ok' : 'no'}">${gOk ? `✅ цель размечена: колл ${nCall} · фолд ${nFold} · рейз ${nRaise}` : '❌ цель не размечена — отметь руки в действиях'}</span>
+      <span class="${gOk ? 'ok' : 'no'}">${s.marking === false ? '✅ разметка не требуется — ответ на ставку' : (gOk ? `✅ цель размечена: колл ${nCall} · фолд ${nFold} · рейз ${nRaise}` : '❌ цель не размечена — отметь руки в действиях')}</span>
       ${purposeMatch === null ? "" : `<span class="${purposeMatch ? 'ok' : 'no'}">${purposeMatch ? '✅ совпало с эталоном' : '❌ не совпало с эталоном (' + (refPurpose === 'value' ? 'эталон: хочет колл' : 'эталон: хочет фолд') + ')'}</span>`}
       ${refScore && refScore.pct !== null ? `<span class="${refScore.pct >= 70 ? 'ok' : (refScore.pct >= 50 ? 'mid' : 'no')}">· разметка ${refScore.pct}% (${refScore.matched} из ${refScore.matched + refScore.wrong})</span>` : ""}
       ${refScore && s.ref && s.ref.note ? `<div style="margin-top:6px; font-size:12.5px; color:#93c5fd;">Эталон: ${s.ref.note}</div>` : ""}
@@ -2013,6 +2013,13 @@ function renderGoalBlock() {
   if (!box) return;
   const spot = SPOTS[idx] || {};
   const his = hisRangeForSpot(spot);
+
+  if (spot.marking === false) { /* markingOff: спот про ответ на ставку */
+    box.innerHTML = `<div class="gnote">В этой раздаче ты отвечаешь на его ставку. Разметку не делаем — оцениваем действие и план: что он ставит и с чем это бьётся.</div>`;
+    const g0 = document.getElementById("goal");
+    if (g0) g0.value = "";
+    return;
+  }
 
   if (!his) {
     box.innerHTML = `<div class="gnote">Сначала сузь его спектр — ткни в позицию за столом и сними руки. Пока спектр не сужен, цель отмечать не из чего.
