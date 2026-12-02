@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.12-2 · ривер без плана</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.12-3 · единые требования к споту</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1233,7 +1233,8 @@ function render() {
         ${s.options.map(o => `<button class="opt" data-opt="${o}">${o}</button>`).join("")}
       </div>
 
-      <label>Что он сделает с моей ставкой</label>
+      <label id="goalLabel">Что он сделает с моей ставкой</label>
+      <div id="goalNote" class="gnote" style="display:none;"></div>
       <div id="goalBlock" class="gblock"></div>
       <input type="text" id="goal" class="hidden-input" autocomplete="off">
 
@@ -1252,16 +1253,26 @@ function render() {
   renderGoalBlock();
   renderPlanBlock();
 
-  /* riverNoPlan: на ривере следующей улицы нет */
-  const isRiver = (SPOTS[idx] || {}).street === "Ривер";
+  /* единые требования к споту */
+  const req0 = spotRequirements(SPOTS[idx] || {}, null);
   const planLbl = document.getElementById("planLabel");
   const planBlk = document.getElementById("planBlock");
   const planNt = document.getElementById("planNote");
-  if (planLbl) planLbl.style.display = isRiver ? "none" : "block";
-  if (planBlk) planBlk.style.display = isRiver ? "none" : "block";
+  const goalLbl = document.getElementById("goalLabel");
+  const goalBlk = document.getElementById("goalBlock");
+  const goalNt = document.getElementById("goalNote");
+
+  if (planLbl) planLbl.style.display = req0.plan ? "block" : "none";
+  if (planBlk) planBlk.style.display = req0.plan ? "block" : "none";
   if (planNt) {
-    planNt.textContent = "План не нужен: это ривер, следующей улицы нет. Решение закрывает раздачу.";
-    planNt.style.display = isRiver ? "block" : "none";
+    planNt.textContent = req0.plan ? "" : "План не нужен: " + req0.planWhy + ". Решение закрывает раздачу.";
+    planNt.style.display = req0.plan ? "none" : "block";
+  }
+  if (goalLbl) goalLbl.style.display = req0.marking ? "block" : "none";
+  if (goalBlk) goalBlk.style.display = req0.marking ? "block" : "none";
+  if (goalNt) {
+    goalNt.textContent = req0.marking ? "" : "Разметка не нужна: " + req0.markingWhy + ". Оцениваем действие и план.";
+    goalNt.style.display = req0.marking ? "none" : "block";
   }
 
   const tableEl = document.querySelector(".table-wrap");
@@ -1344,10 +1355,9 @@ function check() {
   }
 
   const actOk = hasCorrect ? (selected === s.correct) : null;
-  const gOk = (s.marking === false) ? true : (totalHands > 0);
-  const isFoldAction = /фолд/i.test(selected || "");
-  const isRiverSpot = s.street === "Ривер";
-  const pOk = (isFoldAction || isRiverSpot) ? true : !!(planState.ifCheck && planState.ifFacing);
+  const gOk = reqNow.marking ? (totalHands > 0) : true;
+  const reqNow = spotRequirements(s, selected);
+  const pOk = reqNow.plan ? !!(planState.ifCheck && planState.ifFacing) : true;
 
   answered = true;
   answeredSet.add(idx);
@@ -1384,13 +1394,13 @@ function check() {
     <div style="margin-bottom:10px;">
       <span class="${actOk === null ? 'mid' : (actOk ? 'ok' : 'no')}">${actOk === null ? '⚠️ эталон не задан — действие не оцениваю' : (actOk ? '✅ действие верное' : '❌ действие: эталон — ' + s.correct)}</span>
       <span style="color:var(--muted);"> · </span>
-      <span class="${gOk ? 'ok' : 'no'}">${s.marking === false ? '✅ разметка не требуется — ответ на ставку' : (gOk ? `✅ цель размечена: колл ${nCall} · фолд ${nFold} · рейз ${nRaise}` : '❌ цель не размечена — отметь руки в действиях')}</span>
+      <span class="${gOk ? 'ok' : 'no'}">${reqNow.marking ? (gOk ? `✅ цель размечена: колл ${nCall} · фолд ${nFold} · рейз ${nRaise}` : '❌ цель не размечена — отметь руки в действиях') : '✅ разметка не требуется — ' + reqNow.markingWhy}</span>
       ${purposeMatch === null ? "" : `<span class="${purposeMatch ? 'ok' : 'no'}">${purposeMatch ? '✅ совпало с эталоном' : '❌ не совпало с эталоном (' + (refPurpose === 'value' ? 'эталон: хочет колл' : 'эталон: хочет фолд') + ')'}</span>`}
       ${refScore && refScore.pct !== null ? `<span class="${refScore.pct >= 70 ? 'ok' : (refScore.pct >= 50 ? 'mid' : 'no')}">· разметка ${refScore.pct}% (${refScore.matched} из ${refScore.matched + refScore.wrong})</span>` : ""}
       ${refScore && s.ref && s.ref.note ? `<div style="margin-top:6px; font-size:12.5px; color:#93c5fd;">Эталон: ${s.ref.note}</div>` : ""}
       ${refScore && refScore.mismatches.length ? `<div style="margin-top:6px; font-size:12.5px; color:var(--muted);">${refScore.mismatches.map(m => `«${m.h}» ты в ${({call:'колл',fold:'фолд',raise:'рейз'})[m.mine]}, эталон в ${({call:'колл',fold:'фолд',raise:'рейз'})[m.ref]}`).join(" · ")}</div>` : ""}
       <span style="color:var(--muted);"> · </span>
-      <span class="${pOk ? 'ok' : 'mid'}">${isRiverSpot ? "✅ план не нужен — ривер" : (isFoldAction ? "✅ план не нужен — фолд" : (pOk ? `✅ план: ${planState.ifCheck} / при агрессии — ${planState.ifFacing}` : `⚠️ план неполный: ${planState.ifCheck ? planState.ifCheck : 'нет решения по улице'}; ${planState.ifFacing ? 'при агрессии — ' + planState.ifFacing : 'нет реакции на агрессию'}`))}</span>
+      <span class="${pOk ? 'ok' : 'mid'}">${reqNow.plan ? (pOk ? `✅ план: ${planState.ifCheck} / при агрессии — ${planState.ifFacing}` : `⚠️ план неполный: ${planState.ifCheck ? planState.ifCheck : 'нет решения по улице'}; ${planState.ifFacing ? 'при агрессии — ' + planState.ifFacing : 'нет реакции на агрессию'}`) : "✅ план не нужен — " + reqNow.planWhy}</span>
     </div>
     <div style="background:#18213a; border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:10px;">
       <div style="margin-bottom:6px;"><b>Цель эталона:</b> ${s.goal}</div>
@@ -1861,6 +1871,29 @@ function limpRange() {
 function preflopModeOf(spot) {
   if (spot.preflopMode) return spot.preflopMode;
   return /лимп/i.test(spot.hist || "") ? "limp" : "rfi";
+}
+
+/* spotRequirements: единственное место, где решается, что спрашивать в споте */
+function spotRequirements(spot, selected) {
+  const street = spot.street || "";
+  const correct = spot.correct || "";
+  const act = selected || "";
+
+  const correctIsResponse = /^(колл|фолд)/i.test(correct.trim());
+  const chosenIsFold = /фолд/i.test(act);
+  const markingOff = spot.marking === false || correctIsResponse;
+  const isRiver = street === "Ривер";
+  const planNeeded = !(isRiver || chosenIsFold || (!act && /^фолд/i.test(correct.trim())));
+
+  let markingWhy = "";
+  if (spot.marking === false) markingWhy = "этот спот — про ответ на ставку";
+  else if (correctIsResponse) markingWhy = "верное действие — " + correct.toLowerCase() + ", разметка тут не нужна";
+
+  let planWhy = "";
+  if (isRiver) planWhy = "это ривер, следующей улицы нет";
+  else if (chosenIsFold) planWhy = "фолд закрывает раздачу";
+
+  return { marking: !markingOff, plan: planNeeded, markingWhy: markingWhy, planWhy: planWhy };
 }
 
 function isLimpPot(spot) {
