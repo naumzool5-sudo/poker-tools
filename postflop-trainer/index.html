@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.12-7 · после аудита</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.12-8 · разметка только для ставки</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1846,15 +1846,16 @@ function spotRequirements(spot, selected) {
   const correct = spot.correct || "";
   const act = selected || "";
 
-  const correctIsResponse = /^(колл|фолд)/i.test(correct.trim());
+  /* markingOnlyWhenBetting: разметка осмысленна только для ставки или рейза */
+  const heroBetsHere = /^(бет|рейз)/i.test(correct.trim());
   const chosenIsFold = /фолд/i.test(act);
-  const markingOff = spot.marking === false || correctIsResponse;
+  const markingOff = spot.marking === false || !heroBetsHere;
   const isRiver = street === "Ривер";
   const planNeeded = !(isRiver || chosenIsFold || (!act && /^фолд/i.test(correct.trim())));
 
   let markingWhy = "";
   if (spot.marking === false) markingWhy = "этот спот — про ответ на ставку";
-  else if (correctIsResponse) markingWhy = "верное действие — " + correct.toLowerCase() + ", разметка тут не нужна";
+  else if (!heroBetsHere) markingWhy = "верное действие — " + correct.toLowerCase() + ", значит ставки нет и размечать нечего";
 
   let planWhy = "";
   if (isRiver) planWhy = "это ривер, следующей улицы нет";
