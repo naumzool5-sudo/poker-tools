@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.12-1 · споты-ответы без разметки</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.12-2 · ривер без плана</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1252,6 +1252,18 @@ function render() {
   renderGoalBlock();
   renderPlanBlock();
 
+  /* riverNoPlan: на ривере следующей улицы нет */
+  const isRiver = (SPOTS[idx] || {}).street === "Ривер";
+  const planLbl = document.getElementById("planLabel");
+  const planBlk = document.getElementById("planBlock");
+  const planNt = document.getElementById("planNote");
+  if (planLbl) planLbl.style.display = isRiver ? "none" : "block";
+  if (planBlk) planBlk.style.display = isRiver ? "none" : "block";
+  if (planNt) {
+    planNt.textContent = "План не нужен: это ривер, следующей улицы нет. Решение закрывает раздачу.";
+    planNt.style.display = isRiver ? "block" : "none";
+  }
+
   const tableEl = document.querySelector(".table-wrap");
   if (tableEl) tableEl.addEventListener("click", e => {
     const seat = e.target.closest(".seat");
@@ -1334,7 +1346,8 @@ function check() {
   const actOk = hasCorrect ? (selected === s.correct) : null;
   const gOk = (s.marking === false) ? true : (totalHands > 0);
   const isFoldAction = /фолд/i.test(selected || "");
-  const pOk = isFoldAction ? true : !!(planState.ifCheck && planState.ifFacing);
+  const isRiverSpot = s.street === "Ривер";
+  const pOk = (isFoldAction || isRiverSpot) ? true : !!(planState.ifCheck && planState.ifFacing);
 
   answered = true;
   answeredSet.add(idx);
@@ -1377,7 +1390,7 @@ function check() {
       ${refScore && s.ref && s.ref.note ? `<div style="margin-top:6px; font-size:12.5px; color:#93c5fd;">Эталон: ${s.ref.note}</div>` : ""}
       ${refScore && refScore.mismatches.length ? `<div style="margin-top:6px; font-size:12.5px; color:var(--muted);">${refScore.mismatches.map(m => `«${m.h}» ты в ${({call:'колл',fold:'фолд',raise:'рейз'})[m.mine]}, эталон в ${({call:'колл',fold:'фолд',raise:'рейз'})[m.ref]}`).join(" · ")}</div>` : ""}
       <span style="color:var(--muted);"> · </span>
-      <span class="${pOk ? 'ok' : 'mid'}">${isFoldAction ? "✅ план не нужен — фолд" : (pOk ? `✅ план: ${planState.ifCheck} / при агрессии — ${planState.ifFacing}` : `⚠️ план неполный: ${planState.ifCheck ? planState.ifCheck : 'нет решения по улице'}; ${planState.ifFacing ? 'при агрессии — ' + planState.ifFacing : 'нет реакции на агрессию'}`)}</span>
+      <span class="${pOk ? 'ok' : 'mid'}">${isRiverSpot ? "✅ план не нужен — ривер" : (isFoldAction ? "✅ план не нужен — фолд" : (pOk ? `✅ план: ${planState.ifCheck} / при агрессии — ${planState.ifFacing}` : `⚠️ план неполный: ${planState.ifCheck ? planState.ifCheck : 'нет решения по улице'}; ${planState.ifFacing ? 'при агрессии — ' + planState.ifFacing : 'нет реакции на агрессию'}`))}</span>
     </div>
     <div style="background:#18213a; border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:10px;">
       <div style="margin-bottom:6px;"><b>Цель эталона:</b> ${s.goal}</div>
