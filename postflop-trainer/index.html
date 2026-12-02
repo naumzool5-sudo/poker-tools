@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.12-5 · фикс порядка объявлений</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.12-6 · видимость блоков в одном месте</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1253,27 +1253,7 @@ function render() {
   renderGoalBlock();
   renderPlanBlock();
 
-  /* единые требования к споту */
-  const req0 = spotRequirements(SPOTS[idx] || {}, null);
-  const planLbl = document.getElementById("planLabel");
-  const planBlk = document.getElementById("planBlock");
-  const planNt = document.getElementById("planNote");
-  const goalLbl = document.getElementById("goalLabel");
-  const goalBlk = document.getElementById("goalBlock");
-  const goalNt = document.getElementById("goalNote");
-
-  if (planLbl) planLbl.style.display = req0.plan ? "block" : "none";
-  if (planBlk) planBlk.style.display = req0.plan ? "block" : "none";
-  if (planNt) {
-    planNt.textContent = req0.plan ? "" : "План не нужен: " + req0.planWhy + ". Решение закрывает раздачу.";
-    planNt.style.display = req0.plan ? "none" : "block";
-  }
-  if (goalLbl) goalLbl.style.display = req0.marking ? "block" : "none";
-  if (goalBlk) goalBlk.style.display = req0.marking ? "block" : "none";
-  if (goalNt) {
-    goalNt.textContent = req0.marking ? "" : "Разметка не нужна: " + req0.markingWhy + ". Оцениваем действие и план.";
-    goalNt.style.display = req0.marking ? "none" : "block";
-  }
+  applySpotVisibility(null);
 
   const tableEl = document.querySelector(".table-wrap");
   if (tableEl) tableEl.addEventListener("click", e => {
@@ -1288,14 +1268,7 @@ function render() {
     document.querySelectorAll(".opt").forEach(x => x.classList.remove("sel"));
     b.classList.add("sel");
     selected = b.dataset.opt;
-    /* foldNoPlan: при фолде план не спрашиваем */
-    const isFold = /фолд/i.test(selected || "");
-    const pb = document.getElementById("planBlock");
-    const pl = document.getElementById("planLabel");
-    const pn = document.getElementById("planNote");
-    if (pb) pb.style.display = isFold ? "none" : "block";
-    if (pl) pl.style.display = isFold ? "none" : "block";
-    if (pn) pn.style.display = isFold ? "block" : "none";
+    applySpotVisibility(selected);
   });
   document.getElementById("check").addEventListener("click", check);
   document.getElementById("next").addEventListener("click", () => { idx++; selected = null; answered = false; render(); });
@@ -2136,6 +2109,35 @@ function renderGoalBlock() {
 
   const gInput = document.getElementById("goal");
   if (gInput) gInput.value = composeGoal();
+}
+
+/* applySpotVisibility: что показывать в споте — решается в одном месте */
+function applySpotVisibility(selected) {
+  const spot = SPOTS[idx] || {};
+  const req = spotRequirements(spot, selected);
+
+  const planLbl = document.getElementById("planLabel");
+  const planBlk = document.getElementById("planBlock");
+  const planNt = document.getElementById("planNote");
+  const goalLbl = document.getElementById("goalLabel");
+  const goalBlk = document.getElementById("goalBlock");
+  const goalNt = document.getElementById("goalNote");
+
+  if (planLbl) planLbl.style.display = req.plan ? "block" : "none";
+  if (planBlk) planBlk.style.display = req.plan ? "block" : "none";
+  if (planNt) {
+    planNt.textContent = req.plan ? "" : "План не нужен: " + req.planWhy + ". Решение закрывает раздачу.";
+    planNt.style.display = req.plan ? "none" : "block";
+  }
+  if (goalLbl) goalLbl.style.display = req.marking ? "block" : "none";
+  if (goalBlk) goalBlk.style.display = req.marking ? "block" : "none";
+  if (goalNt) {
+    goalNt.textContent = req.marking ? "" : "Разметка не нужна: " + req.markingWhy + ". Оцениваем действие и план.";
+    goalNt.style.display = req.marking ? "none" : "block";
+  }
+
+  if (req.plan) renderPlanBlock();
+  return req;
 }
 
 function renderPlanBlock() {
