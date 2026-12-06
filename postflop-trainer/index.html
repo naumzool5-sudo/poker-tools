@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.12-8 · разметка только для ставки</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.12-9 · предупреждение о малой выборке</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1363,7 +1363,7 @@ function check() {
       <span style="color:var(--muted);"> · </span>
       <span class="${gOk ? 'ok' : 'no'}">${reqNow.marking ? (gOk ? `✅ цель размечена: колл ${nCall} · фолд ${nFold} · рейз ${nRaise}` : '❌ цель не размечена — отметь руки в действиях') : '✅ разметка не требуется — ' + reqNow.markingWhy}</span>
       ${purposeMatch === null ? "" : `<span class="${purposeMatch ? 'ok' : 'no'}">${purposeMatch ? '✅ совпало с эталоном' : '❌ не совпало с эталоном (' + (refPurpose === 'value' ? 'эталон: хочет колл' : 'эталон: хочет фолд') + ')'}</span>`}
-      ${refScore && refScore.pct !== null ? `<span class="${refScore.pct >= 70 ? 'ok' : (refScore.pct >= 50 ? 'mid' : 'no')}">· разметка ${refScore.pct}% (${refScore.matched} из ${refScore.matched + refScore.wrong})</span>` : ""}
+      ${refScore && refScore.pct !== null ? `<span class="${refScore.pct >= 70 ? 'ok' : (refScore.pct >= 50 ? 'mid' : 'no')}">· разметка ${refScore.pct}% (${refScore.matched} из ${refScore.matched + refScore.wrong})${(refScore.matched + refScore.wrong) < 15 ? " — мало рук, оценка условная" : ""}</span>` : ""}
       ${refScore && s.ref && s.ref.note ? `<div style="margin-top:6px; font-size:12.5px; color:#93c5fd;">Эталон: ${s.ref.note}</div>` : ""}
       ${refScore && refScore.mismatches.length ? `<div style="margin-top:6px; font-size:12.5px; color:var(--muted);">${refScore.mismatches.map(m => `«${m.h}» ты в ${({call:'колл',fold:'фолд',raise:'рейз'})[m.mine]}, эталон в ${({call:'колл',fold:'фолд',raise:'рейз'})[m.ref]}`).join(" · ")}</div>` : ""}
       <span style="color:var(--muted);"> · </span>
