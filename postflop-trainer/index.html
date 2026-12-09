@@ -76,6 +76,9 @@
                 font-size:11.5px; letter-spacing:.03em; font-weight:600; }
   .pair-badge.before { background:#1e3a5f; color:#93c5fd; border:1px solid #2563eb; }
   .pair-badge.after  { background:#3b2a12; color:#fbbf24; border:1px solid #b45309; }
+  .pair-chip { font-size:10px; font-weight:700; letter-spacing:.04em; padding:1px 7px; border-radius:999px; }
+  .pair-chip.before { background:#1e3a5f; color:#93c5fd; }
+  .pair-chip.after  { background:#3b2a12; color:#fbbf24; }
   .ref-solution { margin:14px 0 6px; padding:12px 14px; border-radius:10px;
                   background:#0f1a2e; border:1px solid #2563eb; }
   .ref-head { font-weight:700; font-size:15px; color:#93c5fd; margin-bottom:6px; }
@@ -190,7 +193,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.13 · пары «было/стало»</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.13-1 · метки в списке</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1178,6 +1181,7 @@ function renderSpotList() {
         <span>${s.id}${s.correct ? "" : " · без эталона"}</span>
         <span style="color:var(--muted);">${s.street} · ${s.board} · ${s.hole} · ${s.position}</span>
         <span style="font-size:10.5px; padding:1px 7px; border-radius:999px; border:1px solid ${mine ? "#2563eb" : "#4b5563"}; color:${mine ? "#93c5fd" : "#9ca3af"};">${mine ? "моя" : "тренер"}</span>
+        ${s.pairRole === "before" ? `<span class="pair-chip before">БЫЛО</span>` : (s.pairRole === "after" ? `<span class="pair-chip after">СТАЛО</span>` : "")}
         ${done ? '<span style="margin-left:auto; color:#10b981; font-weight:700;">✓</span>' : ""}
       </button>
       ${del}
