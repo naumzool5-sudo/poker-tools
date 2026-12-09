@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Недельная самооценка — бета</title>
+<style>
+  :root { --bg:#0b1220; --panel:#111a2e; --border:#1f2a44; --text:#e5edff; --muted:#8ea0c0; --pos:#4ade80; --neg:#f87171; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,Segoe UI,Roboto,sans-serif; padding:16px; }
+  .wrap { max-width:860px; margin:0 auto; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:18px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:18px; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:10px 12px; }
+  .card .l { color:var(--muted); font-size:11.5px; text-transform:uppercase; letter-spacing:.03em; }
+  .card .v { font-size:20px; font-weight:600; margin-top:4px; }
+  .pos { color:var(--pos); } .neg { color:var(--neg); }
+  table { width:100%; border-collapse:collapse; font-size:13px; background:var(--panel); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+  th,td { padding:7px 9px; text-align:left; border-bottom:1px solid var(--border); }
+  th { color:var(--muted); font-size:11.5px; font-weight:500; }
+  h2 { font-size:15px; margin:22px 0 8px; }
+  textarea, input[type=text] { width:100%; background:#0e1729; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font:inherit; font-size:13.5px; resize:vertical; }
+  .field { margin-bottom:12px; }
+  .hint { color:var(--muted); font-size:12px; margin-top:4px; }
+  .saved { color:var(--pos); font-size:12px; }
+  footer { color:var(--muted); font-size:12px; margin-top:22px; }
+</style></head><body><div class="wrap">
+  <h1>Недельная самооценка</h1>
+  <div class="sub">Период 05.12–09.12 · бета · цифры считаются по логам, поля заполняешь сам</div>
+
+  <div class="cards">
+    <div class="card"><div class="l">До рейка</div><div class="v neg">-12.4 bb/100</div></div>
+    <div class="card"><div class="l">Итог после рейка</div><div class="v neg">-3.56</div></div>
+    <div class="card"><div class="l">Руки</div><div class="v">865</div></div>
+    <div class="card"><div class="l">Мин-рейзы / лимпы</div><div class="v">2 / 1</div></div>
+    <div class="card"><div class="l">Защита BB</div><div class="v">31%</div></div>
+  </div>
+
+  <h2>По дням</h2>
+  <table><tr><th>Дата</th><th>Руки</th><th>Итог</th><th>bb/100</th><th>Мин-рейзы</th></tr><tr><td>05.12</td><td>315</td><td class='pos'>+0.62</td><td class='pos'>+9.8</td><td>0</td></tr><tr><td>06.12</td><td>293</td><td class='neg'>-3.31</td><td class='neg'>-56.5</td><td>0</td></tr><tr><td>08.12</td><td>111</td><td class='neg'>-0.54</td><td class='neg'>-24.3</td><td>1</td></tr><tr><td>09.12</td><td>146</td><td class='neg'>-0.33</td><td class='pos'>-11.3</td><td>1</td></tr></table>
+
+  <h2>Лучшая раздача</h2>
+  <div class="field"><input type="text" id="bestId" placeholder="номер раздачи"><div class="hint">и одна строка почему</div></div>
+  <div class="field"><textarea id="bestWhy" rows="2" placeholder="почему"></textarea></div>
+
+  <h2>Худшая раздача</h2>
+  <div class="field"><input type="text" id="worstId" placeholder="номер раздачи"><div class="hint">и одна строка почему</div></div>
+  <div class="field"><textarea id="worstWhy" rows="2" placeholder="почему"></textarea></div>
+
+  <h2>Ошибка, которая повторилась</h2>
+  <div class="field"><textarea id="repeat" rows="2" placeholder="какая ошибка и сколько сессий подряд"></textarea></div>
+
+  <h2>Что я не знаю</h2>
+  <div class="field"><textarea id="unknown" rows="2" placeholder="честный ответ «не знаю» тут тоже годится"></textarea></div>
+
+  <div class="saved" id="saved"></div>
+  <footer>Черновик. Если через неделю не пригодится — выкинем.</footer>
+</div>
+<script>
+const KEY = "weekly-review-05.12_09.12";
+const ids = ["bestId","bestWhy","worstId","worstWhy","repeat","unknown"];
+const store = JSON.parse(localStorage.getItem(KEY) || "{}");
+ids.forEach(id => {
+  const el = document.getElementById(id);
+  if (store[id]) el.value = store[id];
+  el.addEventListener("input", () => {
+    store[id] = el.value;
+    localStorage.setItem(KEY, JSON.stringify(store));
+    const s = document.getElementById("saved");
+    s.textContent = "сохранено";
+    setTimeout(() => s.textContent = "", 1200);
+  });
+});
+</script></body></html>
