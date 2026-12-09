@@ -178,7 +178,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.12-9 · предупреждение о малой выборке</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.12-10 · все споты подписаны</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1486,7 +1486,7 @@ if ("serviceWorker" in navigator) {
 
 function rebuildSpots() {
   BUILTIN_SPOTS.forEach(s => { if (!s.addedBy) s.addedBy = "coach"; });
-  (state.custom || []).forEach(s => { if (!s.addedBy) s.addedBy = "pilot"; });
+  (state.custom || []).forEach(s => { if (!s.addedBy) s.addedBy = "coach"; });
   SPOTS = BUILTIN_SPOTS.concat(state.custom || []);
 }
 
