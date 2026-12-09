@@ -164,6 +164,9 @@ function parseHand(raw) {
     if (risk) { cash -= +risk[1]; continue; }
     const recv = L.match(/^Hero: Receives Cashout \(\$([\d.]+)\)/);
     if (recv) { cash += +recv[1]; continue; }
+    /* CoinPoker: Hero cashed out the hand for $X | Cash Out Fee $Y */
+    const cpCash = L.match(/^Hero cashed out the hand for \$([\d.]+)/);
+    if (cpCash) { cash += +cpCash[1]; continue; }
   }
   inv += streetInv;
   hand.posts = +posts.toFixed(2);
