@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Тренажер Чартов v9.1 — Compact UI</title>
+<title>Тренажер Чартов v9.2 — Compact UI</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f172a">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -335,6 +335,19 @@
 
   .chart-container { width: 100%; overflow: hidden; }
   .chart-container canvas { display: block; width: 100%; height: auto; }
+
+  /* сравнение баз */
+  .cmp-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+  .cmp-col h4 { margin: 0 0 6px; font-size: 12px; color: #cbd5e1; }
+  .cmp-grid { display: grid; grid-template-columns: repeat(13, 1fr); gap: 2px; }
+  .cmp-cell { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: 7px; font-weight: 700; border-radius: 2px; color: #64748b; background: #0f172a; overflow: hidden; }
+  .cmp-cell.raise { background: #f59e0b; color: #0b1220; }
+  .cmp-cell.call { background: #38bdf8; color: #0b1220; }
+  .cmp-cell.diff { outline: 2px solid #f43f5e; outline-offset: -2px; }
+  .cmp-stats { font-size: 12px; color: #94a3b8; margin-top: 6px; }
+  .cmp-legend { display: flex; gap: 12px; font-size: 11px; color: #94a3b8; margin: 8px 0; flex-wrap: wrap; }
+  .cmp-legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+  .cmp-diff { font-size: 12px; color: #fda4af; margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -358,6 +371,10 @@
       <button class="btn-icon secondary" onclick="openEditor(false)" title="Редактировать текущую">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
         <span class="btn-text">Редактор</span>
+      </button>
+      <button class="btn-icon secondary" onclick="openCompare()" title="Сравнить базы">
+        <span>⚖️</span>
+        <span class="btn-text">Сравнить</span>
       </button>
     </div>
 
@@ -591,6 +608,47 @@
       <button class="danger" onclick="deleteProfile()">Удалить</button>
       <button class="secondary" onclick="document.getElementById('editor-modal').classList.remove('open')">Отмена</button>
       <button class="primary" onclick="saveProfile()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="cmp-modal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal-content" style="max-width: 900px;">
+    <h2>Сравнить базы</h2>
+    <div class="form-group">
+      <label>Режим</label>
+      <select id="cmp-mode" onchange="cmpUpdateKeys()" style="width:100%;padding:9px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:6px;">
+        <option value="rfi">RFI</option>
+        <option value="3bet_ip">3-Bet IP</option>
+        <option value="3bet_oop">3-Bet OOP</option>
+        <option value="bb">BB Defense</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Позиция / ситуация</label>
+      <select id="cmp-key" onchange="cmpRender()" style="width:100%;padding:9px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:6px;"></select>
+    </div>
+    <div class="form-group">
+      <label>База A</label>
+      <select id="cmp-a-profile" onchange="cmpRender()" style="width:100%;padding:9px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:6px;"></select>
+    </div>
+    <div class="form-group">
+      <label>База B</label>
+      <select id="cmp-b-profile" onchange="cmpRender()" style="width:100%;padding:9px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:6px;"></select>
+    </div>
+    <div class="cmp-legend">
+      <span><span class="sw" style="background:#f59e0b"></span>3-бет / рейз</span>
+      <span><span class="sw" style="background:#38bdf8"></span>колл</span>
+      <span><span class="sw" style="background:#0f172a;border:1px solid #334155"></span>фолд</span>
+      <span><span class="sw" style="background:#0f172a;border:2px solid #f43f5e"></span>различие между базами</span>
+    </div>
+    <div class="cmp-wrap">
+      <div class="cmp-col"><h4 id="cmp-a-title">A</h4><div id="cmp-a" class="cmp-grid"></div><div id="cmp-a-stats" class="cmp-stats"></div></div>
+      <div class="cmp-col"><h4 id="cmp-b-title">B</h4><div id="cmp-b" class="cmp-grid"></div><div id="cmp-b-stats" class="cmp-stats"></div></div>
+    </div>
+    <div id="cmp-diff" class="cmp-diff"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:14px;">
+      <button class="secondary" onclick="document.getElementById('cmp-modal').classList.remove('open')">Закрыть</button>
     </div>
   </div>
 </div>
@@ -2412,6 +2470,78 @@ function updateEditorCounts() {
     return r;
   };
 })();
+// ==== Сравнение баз ====
+const CMP_ORD = 'AKQJT98765432';
+function cmpKeysFor(mode) {
+  const p = profiles[activeProfileName] || {};
+  if (mode === 'rfi') return Object.keys(p.rfi || {});
+  if (mode === '3bet_ip') return Object.keys(p['3bet_ip'] || {});
+  if (mode === '3bet_oop') return Object.keys(p['3bet_oop'] || {});
+  return Object.keys(p.bb || {});
+}
+function cmpRanges(profileName, mode, key) {
+  const p = profiles[profileName] || {};
+  if (mode === 'rfi') return { raise: expandRange((p.rfi || {})[key] || ''), call: new Set() };
+  if (mode === '3bet_ip') return { raise: expandRange((p['3bet_ip'] || {})[key] || ''), call: new Set() };
+  if (mode === '3bet_oop') return { raise: expandRange((p['3bet_oop'] || {})[key] || ''), call: new Set() };
+  const bb = (p.bb || {})[key] || {};
+  return { raise: expandRange(bb['3bet'] || ''), call: expandRange(bb['call'] || '') };
+}
+function cmpCombos(h) { return h.length === 2 ? 6 : (h.endsWith('s') ? 4 : 12); }
+function cmpPct(set) { let n = 0; set.forEach(h => n += cmpCombos(h)); return (100 * n / 1326).toFixed(1); }
+function cmpCellAction(R, h) { return R.raise.has(h) ? 'raise' : (R.call.has(h) ? 'call' : 'fold'); }
+function cmpGridHtml(RA, RB, useB) {
+  let html = '';
+  for (let i = 0; i < 13; i++) for (let j = 0; j < 13; j++) {
+    const h = i === j ? CMP_ORD[i] + CMP_ORD[j] : (i < j ? CMP_ORD[i] + CMP_ORD[j] + 's' : CMP_ORD[j] + CMP_ORD[i] + 'o');
+    const a = cmpCellAction(RA, h), b = cmpCellAction(RB, h);
+    const act = useB ? b : a;
+    const cls = 'cmp-cell' + (act !== 'fold' ? ' ' + act : '') + (a !== b ? ' diff' : '');
+    html += '<div class="' + cls + '">' + h + '</div>';
+  }
+  return html;
+}
+function cmpUpdateKeys() {
+  const mode = document.getElementById('cmp-mode').value;
+  const keys = cmpKeysFor(mode);
+  const sel = document.getElementById('cmp-key');
+  sel.innerHTML = keys.map(k => '<option value="' + escapeHtml(k) + '">' + escapeHtml(k) + '</option>').join('');
+  cmpRender();
+}
+function cmpRender() {
+  const mode = document.getElementById('cmp-mode').value;
+  const key = document.getElementById('cmp-key').value;
+  const na = document.getElementById('cmp-a-profile').value;
+  const nb = document.getElementById('cmp-b-profile').value;
+  if (!na || !nb) return;
+  const A = cmpRanges(na, mode, key), B = cmpRanges(nb, mode, key);
+  document.getElementById('cmp-a').innerHTML = cmpGridHtml(A, B, false);
+  document.getElementById('cmp-b').innerHTML = cmpGridHtml(A, B, true);
+  document.getElementById('cmp-a-title').textContent = na;
+  document.getElementById('cmp-b-title').textContent = nb;
+  document.getElementById('cmp-a-stats').textContent = 'рейз/3-бет ' + cmpPct(A.raise) + '% · колл ' + cmpPct(A.call) + '%';
+  document.getElementById('cmp-b-stats').textContent = 'рейз/3-бет ' + cmpPct(B.raise) + '% · колл ' + cmpPct(B.call) + '%';
+  // список различий
+  const diffs = [];
+  for (let i = 0; i < 13; i++) for (let j = 0; j < 13; j++) {
+    const h = i === j ? CMP_ORD[i] + CMP_ORD[j] : (i < j ? CMP_ORD[i] + CMP_ORD[j] + 's' : CMP_ORD[j] + CMP_ORD[i] + 'o');
+    const a = cmpCellAction(A, h), b = cmpCellAction(B, h);
+    if (a !== b) diffs.push(h + ' (' + a + ' → ' + b + ')');
+  }
+  document.getElementById('cmp-diff').textContent = diffs.length ? 'Различий: ' + diffs.length + ' — ' + diffs.join(', ') : 'Различий нет — базы совпадают в этом споте.';
+}
+function openCompare() {
+  const names = Object.keys(profiles || {});
+  if (names.length < 2) { alert('Нужно хотя бы две базы для сравнения'); return; }
+  const cur = (typeof activeProfileName !== 'undefined' && activeProfileName) ? activeProfileName : names[0];
+  const opts = names.map(n => '<option value="' + escapeHtml(n) + '">' + escapeHtml(n) + '</option>').join('');
+  const sa = document.getElementById('cmp-a-profile'), sb = document.getElementById('cmp-b-profile');
+  sa.innerHTML = opts; sb.innerHTML = opts;
+  sa.value = cur;
+  sb.value = names.find(n => n !== cur) || cur;
+  document.getElementById('cmp-modal').classList.add('open');
+  cmpUpdateKeys();
+}
 </script>
 </body>
 </html>
