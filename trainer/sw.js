@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nlh-trainer-v9.1';
+const CACHE_NAME = 'nlh-trainer-v9.2';
 const ASSETS = [
   './index.html',
   './manifest.json',
