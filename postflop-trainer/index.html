@@ -193,7 +193,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.13-2 · стол на 5 игроков</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.13-3 · база разметки из префлопа</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -287,6 +287,16 @@
       </div>
       <p class="score" id="sync-hint" style="margin:10px 0 0;"></p>
     </div>
+  </div>
+
+  <div class="card-panel">
+    <h3 style="margin:0 0 8px; font-size:15px;">🎯 База для разметки</h3>
+    <p class="score" style="margin:0 0 8px;">Диапазоны берутся из префлоп-тренажёра (тот же X-Master-Key из синхронизации).</p>
+    <select id="pf-base-select" style="width:100%;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;"></select>
+    <div class="btns">
+      <button class="plain" id="pf-base-reload">🔄 Обновить базы из префлоп-тренажёра</button>
+    </div>
+    <p class="score" id="pfbase-status"></p>
   </div>
 
   <div class="btns" style="margin-top:0;">
@@ -730,7 +740,7 @@ function tableHtml(spot) {
 }
 let SPOTS = BUILTIN_SPOTS.slice();
 /*RANGES-PREFLOP*/
-const RANGES_PREFLOP = {
+let RANGES_PREFLOP = {
  "rfi": {
   "EP": "AA, AKs, AQs, AJs, ATs, AKo, KK, KQs, KJs, KTs, AQo, KQo, QQ, QJs, QTs, AJo, KJo, JJ, JTs, ATo, TT, 99, 88, 77",
   "MP": "AA, AKs, AQs, AJs, ATs, A9s, AKo, KK, KQs, KJs, KTs, K9s, AQo, KQo, QQ, QJs, QTs, Q9s, AJo, KJo, QJo, JJ, JTs, J9s, ATo, TT, T9s, 99, 98s, 88, 87s, 77, 76s, 66, 65s, 55",
@@ -2427,6 +2437,78 @@ document.getElementById("range-modal").addEventListener("click", (e) => {
 });
 updateAddCount();
 if (syncCfg()) cloudPull(true);
+
+/* ---------- база префлопа из префлоп-тренажёра ---------- */
+const PREFLOP_BIN = "6b06adafac6210605aa2f150";
+
+function pfData() {
+  try { return JSON.parse(localStorage.getItem("pfPreflopProfiles") || "null"); } catch (e) { return null; }
+}
+
+function pfApplyBase(name) {
+  const d = pfData();
+  if (!d || !d.profiles) return false;
+  const p = d.profiles[name] || d.profiles[d.active] || d.profiles[Object.keys(d.profiles)[0]];
+  if (!p) return false;
+  RANGES_PREFLOP = { rfi: p.rfi || {}, "3bet_ip": p["3bet_ip"] || {}, "3bet_oop": p["3bet_oop"] || {}, bb: p.bb || {} };
+  localStorage.setItem("pfPreflopBase", name);
+  return true;
+}
+
+function pfRenderSelect() {
+  const sel = document.getElementById("pf-base-select");
+  if (!sel) return;
+  const d = pfData();
+  if (!d || !d.profiles) {
+    sel.innerHTML = '<option value="">— нет данных, нажми «Обновить» —</option>';
+    return;
+  }
+  const cur = localStorage.getItem("pfPreflopBase") || d.active || Object.keys(d.profiles)[0];
+  sel.innerHTML = Object.keys(d.profiles).map(n => '<option value="' + escapeHtml(n) + '"' + (n === cur ? ' selected' : '') + '>' + escapeHtml(n) + '</option>').join("");
+}
+
+async function pfLoadBases() {
+  const st = document.getElementById("pfbase-status");
+  const cfg = syncCfg();
+  if (!cfg || !cfg.apiKey) {
+    if (st) st.textContent = "Сначала подключи синхронизацию (нужен X-Master-Key).";
+    return;
+  }
+  if (st) st.textContent = "Загружаю базы…";
+  try {
+    const res = await fetch("https://api.jsonbin.io/v3/b/" + PREFLOP_BIN + "/latest", { headers: { "X-Master-Key": cfg.apiKey } });
+    if (!res.ok) { if (st) st.textContent = "JSONBin: ошибка " + res.status; return; }
+    const json = await res.json();
+    const rec = json.record || {};
+    if (!rec.profiles) { if (st) st.textContent = "В префлоп-тренажёре нет профилей"; return; }
+    localStorage.setItem("pfPreflopProfiles", JSON.stringify({ profiles: rec.profiles, active: rec.activeProfileName || Object.keys(rec.profiles)[0] }));
+    pfRenderSelect();
+    const cur = localStorage.getItem("pfPreflopBase") || rec.activeProfileName || Object.keys(rec.profiles)[0];
+    if (pfApplyBase(cur)) { if (st) st.textContent = "База: " + cur; bootQuiz(); }
+  } catch (e) {
+    if (st) st.textContent = "Ошибка сети";
+  }
+}
+
+(function pfInit() {
+  pfRenderSelect();
+  const sel = document.getElementById("pf-base-select");
+  if (sel) sel.addEventListener("change", () => {
+    if (pfApplyBase(sel.value)) {
+      const st = document.getElementById("pfbase-status");
+      if (st) st.textContent = "База: " + sel.value;
+      bootQuiz();
+    }
+  });
+  const btn = document.getElementById("pf-base-reload");
+  if (btn) btn.addEventListener("click", pfLoadBases);
+  if (pfData()) {
+    const cur = localStorage.getItem("pfPreflopBase") || pfData().active;
+    pfApplyBase(cur);
+  } else if (syncCfg()) {
+    pfLoadBases();
+  }
+})();
 </script>
 </body>
 </html>
