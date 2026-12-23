@@ -1482,6 +1482,7 @@
     var box = document.getElementById('street-errors');
     if (!box) return;
     var arr = loadData();
+    arr.sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : 0); });
     if (!arr.length) { box.innerHTML = '<p style="color:var(--muted);">Нет данных по улицам — загрузи облако.</p>'; return; }
     var fromEl = document.getElementById('se-from'), toEl = document.getElementById('se-to');
     if (!fromEl.value) fromEl.value = arr[0].d;
