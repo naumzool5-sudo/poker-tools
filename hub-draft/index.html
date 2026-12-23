@@ -580,42 +580,6 @@
     <p style="color: var(--muted); margin-bottom: 15px;">Данные из анализатора логов. Руками — только состояние и заметка.</p>
 
     <div class="progress-block">
-      <h3>Добавить сессию</h3>
-      <div class="input-group">
-        <label>Вставь строку из анализатора (кнопка «📓 Для журнала»)</label>
-        <textarea id="journal-json" rows="3" style="width:100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-family: monospace; font-size: 12px;" placeholder='{"date":"26.11.2026","hands":403,"net":-1.05,"rake":1.05,"preRake":0,"bets":32,"minRaises":1,"limps":1}'></textarea>
-      </div>
-      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
-        <div class="input-group" style="flex:0 0 120px;">
-          <label>Состояние 1–10</label>
-          <input type="number" id="journal-state" min="1" max="10" step="1" placeholder="7">
-        </div>
-        <div class="input-group" style="flex:0 0 150px;">
-          <label>Ставок без цели</label>
-          <input type="number" id="journal-nogoal" min="0" step="1" placeholder="1">
-        </div>
-        <div class="input-group" style="flex:1; min-width:200px;">
-          <label>Заметка</label>
-          <input type="text" id="journal-note" placeholder="что заметил, что сработало">
-        </div>
-      </div>
-      <div style="margin-top:12px;">
-        <button class="panel-btn btn-save" onclick="journalAdd()">Добавить в журнал</button>
-        <button class="panel-btn" onclick="journalClear()">Очистить поле</button>
-      </div>
-    </div>
-
-    <div class="progress-block">
-      <h3>Сессии</h3>
-      <div id="journal-table"></div>
-    </div>
-
-    <div class="progress-block">
-      <h3>Итоги</h3>
-      <div id="journal-totals" style="font-size:14px;"></div>
-    </div>
-
-    <div class="progress-block">
       <h3>Накопленный результат</h3>
       <div id="journal-curve"></div>
       <p style="color: var(--muted); font-size:11px; margin-top:8px;">
@@ -627,6 +591,16 @@
     <div class="progress-block">
       <h3>Сессии в цифрах</h3>
       <div id="journal-chart"></div>
+    </div>
+
+    <div class="progress-block">
+      <h3>Итоги</h3>
+      <div id="journal-totals" style="font-size:14px;"></div>
+    </div>
+
+    <div class="progress-block">
+      <h3>Сессии</h3>
+      <div id="journal-table"></div>
     </div>
 
     <div class="progress-block">
