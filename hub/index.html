@@ -125,7 +125,7 @@
 
   /* Прогресс */
 
-      .jrow { display:grid; grid-template-columns: 52px repeat(7, 1fr); gap:4px; align-items:center;
+      .jrow { display:grid; grid-template-columns: 52px repeat(12, 1fr); gap:4px; align-items:center;
           font-size:12px; padding:5px 2px; border-bottom:1px solid #2a3450; }
   .jrow.jhead { color:var(--muted); font-size:11px; border-bottom:1px solid var(--border); }
   .jrow .jt { text-align:right; font-variant-numeric:tabular-nums; }
@@ -1203,6 +1203,10 @@
           <span class="jc-num">до рейка ${fmt(e.preRake)}</span>
           <span class="jc-num">без цели: ${e.noGoal === undefined || e.noGoal === '' ? '—' : e.noGoal}</span>
           <span class="jc-num">состояние: ${e.state || '—'}</span>
+          <span class="jc-num">BB-защ: ${e.bbDef === undefined || e.bbDef === null ? '—' : e.bbDef + '%'}</span>
+          <span class="jc-num">мин-рейз: ${e.minRaises === undefined ? '—' : e.minRaises} · лимпы: ${e.limps === undefined ? '—' : e.limps}</span>
+          ${e.stopHit ? '<span class="jc-num" style="color:#f87171;">⚠️ стоп пробит</span>' : ''}
+          ${e.goal ? '<span class="jc-num">цель: ' + (e.goalDone === true ? '✓ ' : e.goalDone === false ? '✗ ' : '') + e.goal.replace(/</g, '&lt;') + '</span>' : ''}
           <button class="panel-btn jc-del" style="padding:2px 8px; font-size:11px;" onclick="journalDelete(${i})">×</button>
         </div>
         ${e.note ? `<div class="jc-note">${(e.note || '').replace(/</g, '&lt;')}</div>` : ''}
@@ -1266,7 +1270,9 @@
       const head = `<div class="jrow jhead">
         <span>Дата</span><span class="jt">Руки</span><span class="jt">Net</span>
         <span class="jt">bb/100</span><span class="jt">Мой рейк</span><span class="jt">До рейка</span>
-        <span class="jt">Состояние</span><span class="jt">Без цели</span></div>`;
+        <span class="jt">Состояние</span><span class="jt">Без цели</span>
+        <span class="jt">BB-защ</span><span class="jt">Мин-рейз</span><span class="jt">Лимпы</span>
+        <span class="jt">Стоп</span><span class="jt">Цель</span></div>`;
       const rows = list.map(e => {
         const net = Number(e.net) || 0;
         const hands = Number(e.hands) || 0;
@@ -1281,6 +1287,11 @@
           <span class="jt">${fmt(Number(e.preRake) || 0)}</span>
           <span class="jt">${e.state || '—'}</span>
           <span class="jt">${e.noGoal === undefined || e.noGoal === '' ? '—' : e.noGoal}</span>
+          <span class="jt">${e.bbDef === undefined || e.bbDef === null ? '—' : e.bbDef + '%'}</span>
+          <span class="jt">${e.minRaises === undefined ? '—' : e.minRaises}</span>
+          <span class="jt">${e.limps === undefined ? '—' : e.limps}</span>
+          <span class="jt">${e.stopHit ? '⚠️' : ''}</span>
+          <span class="jt" title="${(e.goal || '').replace(/"/g, '&quot;')}">${e.goal ? (e.goalDone === true ? '✓ ' : e.goalDone === false ? '✗ ' : '') + e.goal.replace(/</g, '&lt;') : '—'}</span>
         </div>`;
       }).join('');
       chart.innerHTML = head + rows;
