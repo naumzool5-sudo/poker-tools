@@ -193,7 +193,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.13-3 · база разметки из префлопа</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.13-4 · фикс загрузки баз</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -2464,7 +2464,11 @@ function pfRenderSelect() {
     return;
   }
   const cur = localStorage.getItem("pfPreflopBase") || d.active || Object.keys(d.profiles)[0];
-  sel.innerHTML = Object.keys(d.profiles).map(n => '<option value="' + escapeHtml(n) + '"' + (n === cur ? ' selected' : '') + '>' + escapeHtml(n) + '</option>').join("");
+  sel.innerHTML = Object.keys(d.profiles).map(n => '<option value="' + pfEsc(n) + '"' + (n === cur ? ' selected' : '') + '>' + pfEsc(n) + '</option>').join("");
+}
+
+function pfEsc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 async function pfLoadBases() {
@@ -2486,7 +2490,7 @@ async function pfLoadBases() {
     const cur = localStorage.getItem("pfPreflopBase") || rec.activeProfileName || Object.keys(rec.profiles)[0];
     if (pfApplyBase(cur)) { if (st) st.textContent = "База: " + cur; bootQuiz(); }
   } catch (e) {
-    if (st) st.textContent = "Ошибка сети";
+    if (st) st.textContent = "Ошибка: " + (e && e.message ? e.message : e);
   }
 }
 
