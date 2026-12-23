@@ -199,7 +199,7 @@
   <!-- Вкладка 1: Старт -->
   <div id="tab-start" class="tab-content active">
     <h2>Доброе утро, боец!</h2>
-    <p style="color:#64748b; font-size:11px; margin:-6px 0 10px;">Версия Хаба 1.14 · тренажёр 2.12-8</p>
+    <p style="color:#64748b; font-size:11px; margin:-6px 0 10px;">Версия Хаба 1.15 · ошибки по улицам</p>
     <p style="color: var(--muted); margin-bottom: 15px;">Ритуал перед стартом сессии. Прочитай, настройся, выдохни.</p>
     <div class="filter-box">
       <p>💡 Философский фильтр</p>
@@ -629,6 +629,17 @@
     <div class="progress-block">
       <h3>Сессии в цифрах</h3>
       <div id="journal-chart"></div>
+    </div>
+
+    <div class="progress-block">
+      <h3>📊 Ошибки по улицам</h3>
+      <p style="color: var(--muted); font-size:12px; margin-bottom:8px;">По логам: мин-рейзы и чеки с сильной рукой (сет, две пары, трипс, оверпара, топ-пара) первым действием на улице.</p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px;">
+        <div class="input-group"><label>С</label><input type="date" id="se-from"></div>
+        <div class="input-group"><label>По</label><input type="date" id="se-to"></div>
+        <button class="panel-btn" onclick="renderStreetErrors()">Показать</button>
+      </div>
+      <div id="street-errors"></div>
     </div>
   </div>
 
@@ -1473,6 +1484,48 @@
       box.textContent = '☁️ Из облака: ' + (when || 'нет отметки времени') + (changed ? '' : ' (без изменений)');
     })
     .catch(function () { /* молча: нет сети или ключей — работаем на локальных данных */ });
+})();
+</script>
+<script>
+/* Ошибки по улицам: данные hub_street_errors, фильтр по датам */
+(function () {
+  var STREETS = ['Флоп', 'Тёрн', 'Ривер'];
+
+  function loadData() {
+    try { return JSON.parse(localStorage.getItem('hub_street_errors') || '[]'); } catch (e) { return []; }
+  }
+
+  window.renderStreetErrors = function () {
+    var box = document.getElementById('street-errors');
+    if (!box) return;
+    var arr = loadData();
+    if (!arr.length) { box.innerHTML = '<p style="color:var(--muted);">Нет данных по улицам — загрузи облако.</p>'; return; }
+    var fromEl = document.getElementById('se-from'), toEl = document.getElementById('se-to');
+    if (!fromEl.value) fromEl.value = arr[0].d;
+    if (!toEl.value) toEl.value = arr[arr.length - 1].d;
+    var from = fromEl.value || '0000-01-01', to = toEl.value || '9999-12-31';
+    var sel = arr.filter(function (x) { return x.d >= from && x.d <= to; });
+    if (!sel.length) { box.innerHTML = '<p style="color:var(--muted);">В этом периоде сессий нет.</p>'; return; }
+
+    var tot = {};
+    STREETS.forEach(function (s) { tot[s] = { n: 0, min: 0, cs: 0 }; });
+    sel.forEach(function (x) { STREETS.forEach(function (s) { var c = x.v[s] || {}; tot[s].n += c.n || 0; tot[s].min += c.min || 0; tot[s].cs += c.cs || 0; }); });
+
+    var colors = { 'Флоп': '#38bdf8', 'Тёрн': '#f59e0b', 'Ривер': '#f87171' };
+    var html = '<table style="width:100%; border-collapse:collapse; font-size:13px;"><thead><tr style="color:var(--muted); font-size:11.5px;">' +
+      '<th style="text-align:left; padding:6px 4px;">Улица</th><th style="text-align:right;">Решений</th><th style="text-align:right;">Мин-рейзы</th><th style="text-align:right;">Чеки с сильной рукой</th><th style="text-align:right;">Доля</th></tr></thead><tbody>';
+    STREETS.forEach(function (s) {
+      var t = tot[s];
+      var pct = t.n ? (100 * t.cs / t.n).toFixed(2) + '%' : '—';
+      html += '<tr><td style="padding:6px 4px;">' + s + '</td><td style="text-align:right;">' + t.n + '</td><td style="text-align:right;">' + t.min + '</td><td style="text-align:right;">' + t.cs + '</td><td style="text-align:right; color:' + colors[s] + ';">' + pct + '</td></tr>';
+    });
+    html += '</tbody></table>';
+    html += '<p style="color:var(--muted); font-size:12px; margin-top:8px;">Сессий в периоде: ' + sel.length + '.</p>';
+    box.innerHTML = html;
+  };
+
+  document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { window.renderStreetErrors(); }, 300); });
+  document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.tab-btn')) setTimeout(function () { window.renderStreetErrors(); }, 100); });
 })();
 </script>
 </body>
