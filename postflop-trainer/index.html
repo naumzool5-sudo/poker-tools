@@ -193,7 +193,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.13-1 · метки в списке</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.13-2 · стол на 5 игроков</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -687,11 +687,31 @@ function planIsNamed(text) {
   return ["тёрн", "терн", "ривер", "флоп", "если", "чек", "бет", "фолд", "колл"].some(k => t.includes(k));
 }
 
+/* Сколько игроков реально было в раздаче: при сит-ауте GG может раздавать 5-max, и текст
+   истории тогда использует 5-максимальные позиции (например, без MP). Смотрим подписи в префлопе. */
+function tableRingFor(spot) {
+  const line = String(spot.hist || "").split("\n").find(l => l.indexOf("Префлоп:") === 0) || "";
+  const set = new Set();
+  line.replace(/^Префлоп:\s*/, "").split(";").forEach(part => {
+    const who = part.split("—")[0].trim();
+    if (!who || who === "ты") return;
+    const norm = who.replace(/\s+[0-9a-f]{4,}$/i, "").trim();
+    if (norm) set.add(norm);
+  });
+  const n = set.size + 1;
+  if (n === 5 && set.has("CO")) return ["BTN", "SB", "BB", "UTG", "CO"];
+  if (n === 4) return ["BTN", "SB", "BB", "UTG"];
+  if (n === 3) return ["BTN", "SB", "BB"];
+  return RING;
+}
+
 function tableHtml(spot) {
   const heroPos = spot.position === "EP" ? "UTG" : spot.position;
-  const heroIdx = RING.indexOf(heroPos);
-  const seats = SLOTS.map((slot, i) => {
-    const key = RING[(heroIdx + i) % RING.length];
+  const ring = tableRingFor(spot);
+  const heroIdx = Math.max(0, ring.indexOf(heroPos));
+  const seats = ring.map((unusedKey, i) => {
+    const key = ring[(heroIdx + i) % ring.length];
+    const slot = SLOTS[i];
     const hero = i === 0;
     const label = key === "UTG" ? "EP" : key;
     const villain = !hero && (spot.villains || []).includes(label);
