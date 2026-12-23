@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏆 Мой Покерный Хаб</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #1a1d24;
+    --card-hover: #222631;
+    --text: #e6e8ee;
+    --muted: #8b93a7;
+    --gold: #f0b429;
+    --green: #4ade80;
+    --red: #f87171;
+    --blue: #60a5fa;
+    --border: #2a2f3a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.5; padding: 16px;
+    display: flex; justify-content: center; padding-bottom: 100px; /* Увеличили отступ для новых кнопок */
+  }
+  .app { width: 100%; max-width: 800px; background: var(--card); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); padding: 20px; border: 1px solid var(--border); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; background: var(--bg); padding: 4px;
+        border-radius: 10px; margin-bottom: 20px; overflow: visible; } /* tabs-wrap-fix */
+  .tab-btn { flex: 1 1 auto; padding: 9px 10px; border: none; background: transparent; color: var(--muted);
+           font-weight: 600; font-size: 12.5px; border-radius: 8px; cursor: pointer; transition: 0.2s;
+           white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .tab-btn { flex: 1 1 calc(33.33% - 4px); font-size: 12px; padding: 9px 4px; }
+}
+  .tab-btn:hover { background: var(--card-hover); color: var(--text); }
+  .tab-btn.active { background: var(--blue); color: white; }
+  .tab-content { display: none; animation: fadeIn 0.3s; }
+  .tab-content.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+  h2 { font-size: 18px; margin-bottom: 12px; color: var(--text); border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  
+  /* Старт */
+  .mantra-box { background: var(--bg); border-left: 4px solid var(--gold); padding: 16px; border-radius: 8px; font-family: monospace; font-size: 14px; line-height: 1.8; margin-bottom: 20px; color: #cbd5e1; }
+  .filter-box { background: rgba(96, 165, 250, 0.1); border: 1px solid var(--blue); border-radius: 8px; padding: 15px; margin-bottom: 20px; text-align: center; }
+  .filter-box p:first-child { font-size: 14px; font-weight: bold; color: var(--blue); margin-bottom: 5px; }
+  .filter-box p:last-child { font-size: 16px; color: var(--text); font-weight: 600; font-style: italic; }
+
+  /* План */
+  .plan-header { display: flex; justify-content: space-between; align-items: center; background: var(--bg); padding: 15px; border-radius: 10px; margin-bottom: 20px; border: 1px solid var(--border); }
+  .plan-progress-text { font-size: 14px; color: var(--muted); }
+  .plan-progress-text b { color: var(--green); font-size: 16px; }
+  .plan-block-title { font-size: 15px; font-weight: 700; margin: 20px 0 10px; color: var(--blue); display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 5px; }
+  .plan-item { display: flex; gap: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 8px; cursor: pointer; transition: 0.2s; position: relative; }
+  .plan-item:hover { background: var(--card-hover); }
+  .plan-item.done { opacity: 0.6; border-color: rgba(74, 222, 128, 0.3); }
+  .plan-item.done .plan-task { text-decoration: line-through; color: var(--muted); }
+  .plan-status { font-size: 20px; flex-shrink: 0; width: 30px; text-align: center; user-select: none; }
+  .plan-content { flex: 1; padding-right: 25px;}
+  .plan-task { font-weight: 700; font-size: 14px; margin-bottom: 4px; color: var(--text); }
+  .plan-action { font-size: 12px; color: #cbd5e1; margin-bottom: 6px; }
+  .plan-goal { font-size: 11px; color: var(--muted); font-style: italic; }
+  .btn-del-plan { position: absolute; right: 10px; top: 10px; background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 4px; transition: 0.2s; }
+  .btn-del-plan:hover { color: var(--red); }
+  .icon-lock { position: absolute; right: 12px; top: 12px; font-size: 14px; opacity: 0.5; }
+
+  /* Ментал */
+  .emergency-box { background: rgba(248, 113, 113, 0.1); border: 1px solid var(--red); border-radius: 10px; padding: 15px; margin-bottom: 25px; }
+  .emergency-box h3 { color: var(--red); font-size: 16px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .emergency-box ol { padding-left: 20px; font-size: 14px; line-height: 1.6; color: #fca5a5; }
+  .emergency-box li { margin-bottom: 8px; }
+  .lesson-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
+  .lesson-header { padding: 15px; font-weight: 700; font-size: 15px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; user-select: none; transition: 0.2s; }
+  .lesson-header:hover { background: var(--card-hover); }
+  .lesson-header .arrow { transition: transform 0.2s; color: var(--muted); }
+  .lesson-card.open .lesson-header .arrow { transform: rotate(180deg); }
+  .lesson-body { display: none; padding: 0 15px 15px; font-size: 13px; color: #cbd5e1; border-top: 1px solid var(--border); }
+  .lesson-card.open .lesson-body { display: block; }
+  .lesson-body b { color: var(--gold); }
+  .lesson-body p { margin-top: 10px; }
+  .btn-del-lesson { background: none; border: none; color: var(--red); cursor: pointer; font-size: 16px; padding: 0 10px; }
+
+  /* Формы */
+  .add-box { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 15px; margin-bottom: 15px; display: flex; flex-direction: column; gap: 10px; }
+  .add-box input, .add-box textarea, .add-box select { width: 100%; padding: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 14px; font-family: inherit; }
+  .add-box textarea { min-height: 80px; resize: vertical; }
+  .add-box input:focus, .add-box textarea:focus, .add-box select:focus { border-color: var(--blue); outline: none; }
+  .btn-add { flex: 1; padding: 10px; background: var(--blue); color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+  .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; color: var(--gold); }
+  .checkbox-row input { width: auto; }
+  .screenshots-list { display: flex; flex-direction: column; gap: 8px; }
+  .screenshot-item { display: flex; justify-content: space-between; align-items: center; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 15px; transition: 0.2s; }
+  .screenshot-item:hover { border-color: var(--blue); }
+  .screenshot-link { color: var(--blue); text-decoration: none; font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; flex: 1; word-break: break-word; }
+  .screenshot-link:hover { text-decoration: underline; }
+  .screenshot-del { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 4px; transition: 0.2s; }
+  .screenshot-del:hover { color: var(--red); }
+
+  /* Ачивки */
+  .achiev-dashboard { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 20px; text-align: center; margin-bottom: 20px; }
+  .achiev-xp { font-size: 32px; font-weight: 800; color: var(--gold); line-height: 1; margin-bottom: 5px; }
+  .achiev-grade { font-size: 14px; color: var(--muted); font-weight: 600; }
+  .achiev-xp.negative { color: var(--red); }
+  .achiev-block-title { font-size: 14px; font-weight: 700; margin: 20px 0 10px; color: var(--blue); text-transform: uppercase; letter-spacing: 0.5px; }
+  .achiev-item { display: flex; align-items: flex-start; gap: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 15px; margin-bottom: 8px; cursor: pointer; transition: 0.2s; user-select: none; }
+  .achiev-item:hover { background: var(--card-hover); }
+  .achiev-item.done { border-color: var(--green); background: rgba(74, 222, 128, 0.05); }
+  .achiev-item.done .achiev-name { color: var(--green); text-decoration: line-through; }
+  .achiev-item.penalty.done { border-color: var(--red); background: rgba(248, 113, 113, 0.05); }
+  .achiev-item.penalty.done .achiev-name { color: var(--red); text-decoration: none; }
+  .achiev-checkbox { flex: 0 0 20px; width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--muted); margin-top: 2px; display: flex; align-items: center; justify-content: center; transition: 0.2s; font-size: 14px; font-weight: bold; color: transparent; }
+  .achiev-item.done .achiev-checkbox { background: var(--green); border-color: var(--green); color: #0f1115; content: "✓"; }
+  .achiev-item.penalty.done .achiev-checkbox { background: var(--red); border-color: var(--red); color: white; content: "✗"; }
+  .achiev-meta { flex: 1; }
+  .achiev-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+  .achiev-name { font-weight: 700; font-size: 14px; color: var(--text); }
+  .achiev-xp-val { font-size: 12px; font-weight: 700; color: var(--gold); white-space: nowrap; }
+  .achiev-item.penalty .achiev-xp-val { color: var(--red); }
+  .achiev-desc { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .btn-save-session { width: 100%; padding: 14px; background: var(--blue); color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 20px; transition: 0.2s; }
+  .btn-save-session:hover { background: #4a90e2; }
+  .history-item { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 15px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .history-item .date { font-size: 12px; color: var(--muted); }
+  .history-item .xp { font-weight: bold; color: var(--gold); }
+
+  /* Прогресс */
+
+      .jrow { display:grid; grid-template-columns: 52px repeat(7, 1fr); gap:4px; align-items:center;
+          font-size:12px; padding:5px 2px; border-bottom:1px solid #2a3450; }
+  .jrow.jhead { color:var(--muted); font-size:11px; border-bottom:1px solid var(--border); }
+  .jrow .jt { text-align:right; font-variant-numeric:tabular-nums; }
+  .journal-list { display: flex; flex-direction: column; gap: 10px; }
+      .journal-card { background: var(--bg, #0b1324); border: 1px solid var(--border, #24304d); border-radius: 10px; padding: 10px 12px; }
+      .jc-head { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; font-size: 13px; }
+      .jc-head b { font-size: 14px; margin-right: 4px; }
+      .jc-num { color: var(--muted, #8b98ad); font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .jc-net { font-weight: 700; font-variant-numeric: tabular-nums; }
+      .jc-note { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border, #24304d); color: #cbd5e1; font-size: 13px; line-height: 1.5; }
+      .jc-del { margin-left: auto; }
+  .progress-block { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+  .progress-block h3 { font-size: 16px; margin-bottom: 15px; color: var(--text); display: flex; align-items: center; gap: 8px;}
+  .input-group { margin-bottom: 15px; }
+  .input-group label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+  .input-group input { width: 100%; padding: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 16px; font-weight: 700; outline: none; }
+  .input-group input:focus { border-color: var(--blue); }
+  .inline-input { background: transparent; border: none; border-bottom: 1px dashed var(--muted); color: var(--gold); font-size: 16px; font-weight: 700; width: 65px; text-align: center; outline: none; padding: 0; margin: 0; -moz-appearance: textfield; }
+  .inline-input::-webkit-outer-spin-button, .inline-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .inline-input:focus { border-bottom: 1px solid var(--gold); }
+  .bar-container { margin-top: 10px; }
+  .bar-bg { width: 100%; height: 12px; background: var(--card); border-radius: 6px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 5px; }
+  .bar-fill { height: 100%; background: var(--green); width: 0%; transition: width 0.4s ease; }
+  .bar-fill.blue { background: var(--blue); }
+  .bar-fill.gold { background: var(--gold); }
+  .bar-text { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+
+  /* Инструменты */
+  .tools-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-top: 15px; }
+  .tool-btn { display: flex; align-items: center; justify-content: center; padding: 15px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 14px; transition: 0.2s; text-align: center; }
+  .tool-btn:hover { background: var(--card-hover); border-color: var(--blue); transform: translateY(-2px); }
+
+  /* Нижняя панель (теперь с 5 кнопками) */
+  .bottom-panel { position: fixed; bottom: 0; left: 0; width: 100%; background: var(--card); border-top: 1px solid var(--border); padding: 10px 16px; display: flex; justify-content: center; gap: 8px; box-shadow: 0 -5px 20px rgba(0,0,0,0.5); z-index: 100; flex-wrap: wrap; }
+  .panel-btn { padding: 8px 12px; border: none; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 6px; }
+  .btn-save { background: var(--green); color: #0f1115; }
+  .btn-export { background: var(--blue); color: white; }
+  .btn-import { background: var(--border); color: var(--text); }
+  .btn-cloud-save { background: #9333ea; color: white; }
+  .btn-cloud-load { background: #c084fc; color: white; }
+  
+  .toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: var(--green); color: #0f1115; padding: 10px 20px; border-radius: 8px; font-weight: bold; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 200; }
+  .toast.show { opacity: 1; }
+  #file-upload, #import-file { display: none; }
+  .lit-table { width:100%; border-collapse:collapse; font-size:12.5px; margin:6px 0 10px; }
+  .lit-table th { text-align:left; color:var(--muted); font-size:11.5px; padding:5px 4px; border-bottom:1px solid var(--border); }
+  .lit-table td { padding:5px 4px; border-bottom:1px solid #2a3450; vertical-align:top; }
+  .lit-table code { background:#0f172a; padding:1px 4px; border-radius:4px; color:#93c5fd; }
+</style>
+</head>
+<body><div style="background:#1e293b;border:1px solid #475569;border-radius:10px;padding:10px 14px;margin:10px 0;color:#cbd5e1;font-size:13px;">📦 Архив Хаба. Это старая версия со всеми вкладками. <a href="../hub-draft/" style="color:#60a5fa;">← вернуться в Хаб (черновик)</a></div>
+
+<div class="app">
+  <div style="display: flex; align-items: center; justify-content: center; gap: 15px; margin-bottom: 20px;">
+    <img src="cat_pilot.jpg" alt="Пилот" style="width: 65px; height: 65px; border-radius: 50%; border: 2px solid var(--blue); object-fit: cover; box-shadow: 0 4px 10px rgba(0,0,0,0.5);">
+    <h1 style="margin: 0; font-size: 24px;">🚀 Мой Покерный Хаб</h1>
+  </div>
+
+  <div class="tabs" id="tabs-nav">
+    <button class="tab-btn active" onclick="switchTab('start', this)">🚀 Старт</button>
+    <button class="tab-btn" onclick="switchTab('plan', this)">📋 План</button>
+    <button class="tab-btn" onclick="switchTab('mind', this)">🧠 Ментал</button>
+    <button class="tab-btn" onclick="switchTab('achiev', this)">🏆 Ачивки</button>
+    <button class="tab-btn" onclick="switchTab('tools', this)">🛠️ Инструменты</button>
+    <button class="tab-btn" onclick="switchTab('progress', this)">📊 Прогресс</button>
+    <button class="tab-btn" onclick="switchTab('journal', this)">📓 Журнал</button>
+    <button class="tab-btn" onclick="switchTab('postflop', this)">🎯 Постфлоп</button>
+    <button class="tab-btn" onclick="switchTab('literature', this)">📚 Литература</button>
+  </div>
+
+  <!-- Вкладка 1: Старт -->
+  <div id="tab-start" class="tab-content active">
+    <h2>Доброе утро, боец!</h2>
+    <p style="color:#64748b; font-size:11px; margin:-6px 0 10px;">Версия Хаба 1.15 · ошибки по улицам</p>
+    <p style="color: var(--muted); margin-bottom: 15px;">Ритуал перед стартом сессии. Прочитай, настройся, выдохни.</p>
+    <div class="filter-box">
+      <p>💡 Философский фильтр</p>
+      <p>«Полезно ли это для моего следующего решения?»</p>
+    </div>
+    <details style="background: var(--bg); border-left: 4px solid var(--gold); padding: 15px; border-radius: 8px; margin-bottom: 20px; border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+      <summary style="cursor: pointer; font-weight: 700; color: var(--gold); font-size: 15px; outline: none;">📅 13.11.2026. Точка невозврата (нажми)</summary>
+      <ul style="margin-top: 12px; padding-left: 20px; font-size: 13px; color: #cbd5e1; line-height: 1.6;">
+        <li style="margin-bottom: 6px;"><b>Смерть Бендера:</b> Отказ от роли жертвы. Измученный робот удален навсегда.</li>
+        <li style="margin-bottom: 6px;"><b>Конец ожидания:</b> Чуда не будет. Чудом должен стать я сам.</li>
+        <li style="margin-bottom: 6px;"><b>Интеграция Обезьяны:</b> Импульсы признаны, но они на плече, а не за штурвалом.</li>
+        <li style="margin-bottom: 6px;"><b>Смена вектора:</b> От пассивного страдания к строительству системы.</li>
+        <li><b>Причина и следствие:</b> Боль и абсурд последних лет были топливом, а не наказанием.</li>
+      </ul>
+    </details>
+    <div class="mantra-box">
+      <b>МАНТРА v5 (держим в голове всегда):</b><br><br>
+      NL2 · разогрев 10–20 мин на 1 столе · 2 стола — 50 мин · 3 стола — 40–45 мин, два таймера: предупреждение и жёсткое закрытие<br>
+      Стоп-лосс −$3.00 нетто → закрыл клиент<br>
+      HU → вышел. Ривер-овербет: флеш/стрит/сет — колл; остальное без натса — фолд.<br>
+      Блеф на терне — только с блокером на натс или с эквити. Голые оверкарты — чек.<br>
+      Нет цели у ставки → чек. Спокойный, как удав. Дисциплина > отыгрыш.
+    </div>
+    <div style="background: var(--bg); padding: 15px; border-radius: 8px; border: 1px solid var(--border);">
+      <h3 style="font-size: 14px; margin-bottom: 10px; color: var(--gold);">Чек-лист ритуала:</h3>
+      <label style="display: block; margin-bottom: 8px; cursor: pointer;"><input type="checkbox" class="save-trigger" style="margin-right: 8px;"> Физическая разминка сделана</label>
+      <label style="display: block; margin-bottom: 8px; cursor: pointer;"><input type="checkbox" class="save-trigger" style="margin-right: 8px;"> Заварен чай без сахара (Обезьяна в кофе, Пилот за штурвалом)</label>
+      <label style="display: block; margin-bottom: 8px; cursor: pointer;"><input type="checkbox" class="save-trigger" style="margin-right: 8px;"> Завод отделен (мысли выписаны и закрыты)</label>
+      <label style="display: block; margin-bottom: 8px; cursor: pointer;"><input type="checkbox" class="save-trigger" style="margin-right: 8px;"> Открыты чарты и тренажер</label>
+    </div>
+  </div>
+
+  <!-- Вкладка 2: План -->
+  <div id="tab-plan" class="tab-content">
+    <h2>📋 План «Выход из болота»</h2>
+    <div class="plan-header">
+      <div class="plan-progress-text">Всего: <b id="plan-total-count">18</b></div>
+      <div class="plan-progress-text">Выполнено: <b id="plan-done-count">0</b></div>
+    </div>
+    <div id="plan-container"></div>
+    <h3 style="font-size: 15px; margin: 30px 0 10px; color: var(--blue); border-bottom: 1px solid var(--border); padding-bottom: 5px;">➕ Добавить новый план</h3>
+    <div class="add-box" style="margin-top: 15px;">
+      <select id="plan-block">
+        <option value="🏭 Завод">🏭 Завод</option>
+        <option value="🧱 Ментал">🧱 Ментал</option>
+        <option value="🃏 Покер">🃏 Покер</option>
+        <option value="💰 Финансы">💰 Финансы</option>
+        <option value="🧘 Состояние">🧘 Состояние</option>
+        <option value="🎓 Обучение">🎓 Обучение</option>
+      </select>
+      <input type="text" id="plan-task" placeholder="Задача (например: Сменить лимит)">
+      <input type="text" id="plan-action" placeholder="Действие (например: Поднять банкролл до $100)">
+      <input type="text" id="plan-goal" placeholder="Цель (например: Переход на NL5)">
+      <label class="checkbox-row"><input type="checkbox" id="plan-fixed"> Жесткая фиксация (нельзя будет удалить)</label>
+      <button class="btn-add" onclick="addNewPlan()">Добавить план</button>
+    </div>
+  </div>
+
+  <!-- Вкладка 3: Ментал -->
+  <div id="tab-mind" class="tab-content">
+    <h2>🧠 Ментал и Уроки</h2>
+    <div style="text-align: center; margin-bottom: 20px;">
+      <img src="cat_stop.jpg" alt="Стоп-кран" style="max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 4px 8px rgba(0,0,0,0.5);">
+      <p style="font-size: 12px; color: var(--muted); margin-top: 6px; font-style: italic;">Кнопка экстренного торможения. Обезьяна пристегнута.</p>
+    </div>
+    <details style="background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 15px; margin-bottom: 20px;">
+      <summary style="cursor: pointer; font-weight: 700; color: var(--green); font-size: 15px; outline: none;">🧠 Словарь Пилота: Каргокульт (нажми)</summary>
+      <div style="margin-top: 12px; font-size: 13px; color: #cbd5e1; line-height: 1.6;">
+        <p style="margin-bottom: 8px;"><b>Определение:</b> Имитация формы без понимания сути (бамбуковые вышки вместо аэропорта).</p>
+        <ul style="padding-left: 20px;">
+          <li style="margin-bottom: 6px;"><b>На заводе:</b> Ритуалы ради ритуалов. <i>Мой ответ: получаю деньги и ухожу строить свой аэропорт.</i></li>
+          <li style="margin-bottom: 6px;"><b>В покере:</b> Копирование действий профи без логики. <i>Мой ответ: только математика.</i></li>
+          <li><b>В жизни:</b> Ожидание, что «само рассосется». <i>Мой ответ: причина и следствие.</i></li>
+        </ul>
+      </div>
+    </details>
+    <div class="emergency-box">
+      <h3>🚨 Экстренная помощь (Протокол 1-2-3)</h3>
+      <ol>
+        <li><b>Сит-аут:</b> Не закрывай клиент. Нажми Sit Out на 1-2 минуты.</li>
+        <li><b>Тело:</b> Стопы в пол (5 сек). Назови 5 предметов вокруг. 3 медленных выдоха.</li>
+        <li><b>Фраза-якорь:</b> «Я уже в плюсе. Моя задача — не выиграть, а не потерять дисциплину».</li>
+        <li><b>Правило:</b> Если накрывает 3-й раз за сессию — <b>закрываешь клиент</b>.</li>
+      </ol>
+    </div>
+    <h3 style="font-size: 15px; margin-bottom: 10px; color: var(--muted);">📌 Мои паттерны и уроки</h3>
+    <div class="add-box" style="margin-bottom: 20px;">
+      <input type="text" id="lesson-title" placeholder="Название паттерна">
+      <textarea id="lesson-body" placeholder="Триггер, Реакция, Правило..."></textarea>
+      <button class="btn-add" onclick="addLesson()" style="width: 100%;">Добавить паттерн</button>
+    </div>
+    <div id="lessons-container"></div>
+    <h3 style="font-size: 15px; margin: 25px 0 10px; color: var(--muted);">📸 Разборы рук (Ссылки)</h3>
+    <div class="add-box">
+      <input type="text" id="screenshot-title" placeholder="Название (например: QQ vs Олл-ин)">
+      <input type="text" id="screenshot-url" placeholder="Вставь ссылку (PokerCraft...)">
+      <div style="display: flex; gap: 10px;">
+        <button class="btn-add" onclick="addScreenshotURL()">Добавить ссылку</button>
+        <button class="btn-add" style="background: var(--card-hover); color: var(--text); border: 1px dashed var(--border);" onclick="document.getElementById('file-upload').click()">Загрузить файл</button>
+      </div>
+      <input type="file" id="file-upload" accept="image/*" onchange="addScreenshotFile(event)">
+    </div>
+    <div id="screenshots-list" class="screenshots-list"></div>
+    <details style="background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 15px; margin-top: 20px;">
+      <summary style="cursor: pointer; font-weight: 700; color: var(--gold); font-size: 15px; outline: none;">🗣️ Протокол: «Не доказывай правду» (нажми)</summary>
+      <div style="margin-top: 12px; font-size: 13px; color: #cbd5e1; line-height: 1.6;">
+        <p><b>Ситуация:</b> Импульс объяснить жене/близким абсурд завода или свои инсайты.</p>
+        <p><b>Вопрос Пилота:</b> «А зачем?»</p>
+        <p><b>Логика:</b> Она мне и так верит. Она не требует доказательств. Доказывать правду — пустая трата энергии.</p>
+        <p><b>Действие:</b> Остановиться. Выпить кофе. Оставить инсайты для Хаба.</p>
+      </div>
+    </details>
+  </div>
+
+  <!-- Вкладка 4: Ачивки -->
+  <div id="tab-achiev" class="tab-content">
+    <h2>🏆 Трекер ачивок</h2>
+    <div class="achiev-dashboard">
+      <div class="achiev-xp" id="achiev-total-xp">0 XP</div>
+      <div class="achiev-grade" id="achiev-grade">Сессия-разминка</div>
+    </div>
+    <div id="achiev-container"></div>
+    <button class="btn-save-session" onclick="saveSession()">💾 Сохранить сессию в историю</button>
+    <h3 style="font-size: 15px; margin: 30px 0 10px; color: var(--muted);">📜 История сессий</h3>
+    <div id="history-container"></div>
+  </div>
+
+  <!-- Вкладка 5: Инструменты -->
+  <div id="tab-tools" class="tab-content">
+    <h2>🛠️ Мои инструменты</h2>
+    <p style="color: var(--muted); margin-bottom: 15px;">Все инструменты лежат рядом, в облаке. Открываются с любого устройства.</p>
+        <div class="tools-grid">
+      <a href="../guide/index.html" target="_blank" class="tool-btn">📚 Методичка (все разделы)</a>
+      <a href="../analyzer/index.html" target="_blank" class="tool-btn">📊 Анализатор логов</a>
+      <a href="../checklist/index.html" target="_blank" class="tool-btn">✅ Чек-лист сессии</a>
+      <a href="../trainer/index.html" target="_blank" class="tool-btn">🃏 Тренажёр чартов</a>
+      <a href="../charts/index.html" target="_blank" class="tool-btn">📖 Префлоп-чарты</a>
+      <a href="../postflop/index.html" target="_blank" class="tool-btn">🌊 Постфлоп-план</a>
+      <a href="../postflop-trainer/index.html?v=29.11-11" target="_blank" class="tool-btn">🎯 Тренажёр постфлопа</a>
+      <a href="../shpora/index.html" target="_blank" class="tool-btn">📝 Шпора (математика)</a>
+      <a href="../combos/index.html" target="_blank" class="tool-btn">🧮 Комбинаторика</a>
+      <a href="../opponents/index.html" target="_blank" class="tool-btn">👥 Типы оппонентов</a>
+      <a href="https://www.pokerstrategy.com/ru/poker-software-tools/equilab-holdem" target="_blank" class="tool-btn" style="border-color: #f59e0b; color: #f59e0b;">⚖️ Equilab Online</a>
+    </div>
+    <h3 style="font-size: 15px; margin: 30px 0 10px; color: var(--blue); border-bottom: 1px solid var(--border); padding-bottom: 5px;">📚 Мои обучающие материалы</h3>
+    <div class="add-box" style="margin-top: 15px;">
+      <input type="text" id="custom-link-title" placeholder="Название (например: PokerAbility - ISO)">
+      <input type="url" id="custom-link-url" placeholder="Вставь ссылку (https://...)">
+      <button class="btn-add" onclick="addCustomLink()" style="width: 100%;">Добавить ссылку</button>
+    </div>
+    <div id="custom-links-list" class="screenshots-list"></div>
+  </div>
+
+  <!-- Вкладка 6: Прогресс -->
+  <div id="tab-progress" class="tab-content">
+    <h2>📊 Мой прогресс</h2>
+    <div class="progress-block">
+      <h3>💰 Банкролл (Цель: <input type="number" id="target-bankroll-input" class="inline-input"> $)</h3>
+      <div class="input-group">
+        <label>Текущий банкролл ($)</label>
+        <input type="number" id="bankroll-input" step="0.01" placeholder="40.00">
+      </div>
+      <div class="bar-container">
+        <div class="bar-bg"><div class="bar-fill gold" id="bankroll-fill"></div></div>
+        <div class="bar-text"><span>Текущий</span><span>Цель</span></div>
+      </div>
+    </div>
+    <div class="progress-block">
+      <h3>🃏 Чекпоинт рук (Цель: <input type="number" id="target-hands-input" class="inline-input">)</h3>
+      <div class="input-group">
+        <label>Всего сыграно рук (с 5 ноября)</label>
+        <input type="number" id="hands-input" step="1" placeholder="2015">
+      </div>
+      <div class="bar-container">
+        <div class="bar-bg"><div class="bar-fill blue" id="hands-fill"></div></div>
+        <div class="bar-text"><span id="hands-current">0</span><span>Цель</span></div>
+      </div>
+      <div style="margin-top: 15px; text-align: center; font-size: 15px; font-weight: bold; color: var(--text);">
+        До чекпоинта осталось: <span id="hands-remaining" style="color: var(--gold); font-size: 18px;">0</span> рук
+      </div>
+    </div>
+  </div>
+
+<!--LIT-BEGIN-->
+  <div id="tab-literature" class="tab-content">
+    <h2>📚 Литература</h2>
+    <p style="color: var(--muted); margin-bottom: 15px;">Конспекты простыми словами, план чтения и что лежит в папке. Собирается из chats/, вручную не править.</p>
+<div class='progress-block'><h3>Конспекты</h3><p>обновлено: 2026-12-02 (Минск)</p>
+<h3>Литература: простые конспекты</h3>
+<p>Здесь я пересказываю книги простыми словами и привязываю к раздачам Пилота. Растёт с каждой прочитанной главой.</p>
+<p>Правило: сначала одна идея в трёх предложениях, потом пример из его логов, потом что делать на столе.</p>
+<h3>Джанда, часть 1. Шансы банка и эквити (стр. 18–32)</h3>
+<p>Идея в трёх предложениях.</p>
+<p>Цена колла — это сколько ты платишь от итогового банка. Эквити — это сколько ты выигрываешь. Колл выгоден только если эквити больше цены, а не наоборот.</p>
+<p>Пример из его раздач.</p>
+<p><code>HD3161955296</code>, флоп <code>9♠7♠6♥</code>, он ставит $0.60 в банк $0.81. Ты платишь $0.60, итоговый банк $2.01, цена 30 процентов. У тебя флеш-дро, 9 аутов, две карты впереди — эквити около 35 процентов. Колл в плюсе, фолд ошибка.</p>
+<p>Что делать на столе.</p>
+<p>Перед коллом назвать два числа: цену и эквити. Если не можешь назвать — пас.</p>
+<h3>Джанда, часть 1. Поляризованный и ограниченный диапазон (стр. 30–32)</h3>
+<p>Идея в трёх предложениях.</p>
+<p>Диапазон поляризован, когда в нём только сильные и слабые руки, а середины нет. Диапазон ограничен, когда в нём в основном средние руки. Крупные ставки нужны поляризованному диапазону, мелкие и чеки — ограниченному.</p>
+<p>Пример из его раздач.</p>
+<p><code>HD3161954120</code>, борд <code>T♥A♣5♥4♥8♣</code>. На тёрне третья черва: его диапазон после колла флопа стал поляризованным — там либо флеш, либо дро и воздух. Твой диапазон с двумя парами — ограниченный, середина. Поэтому крупная ставка 77 процентов была ошибкой: она обращена к тому, кто впереди.</p>
+<p>Что делать на столе.</p>
+<p>Перед ставкой спросить: мой диапазон здесь поляризован или ограничен? Если ограничен — 1/3 или чек.</p>
+<h3>Джанда, часть 1. Нельзя ранжировать руки от сильных к слабым (стр. 28–30)</h3>
+<p>Идея в трёх предложениях.</p>
+<p>Одна и та же рука стоит по-разному на разных досках. Сила руки — это не пара или сет, а то, как она выглядит против диапазона соперника на этом борде. Поэтому «у меня же топ-пара» — не аргумент.</p>
+<p>Пример из его раздач.</p>
+<p><code>HD3162065331</code>, борд <code>2♣7♥2♥A♠3♠</code>. Две пары, тузы и двойки, выглядят сильными. Но после двух коллов на спаренном борде его диапазон — сеты, две пары и <code>2x</code>; там твои две пары почти всегда позади. Отсюда чек на ривере, а не шов.</p>
+<p>Что делать на столе.</p>
+<p>Спрашивать не «насколько сильна моя рука», а «против чего она стоит».</p>
+<h3>Джанда, часть 1. Индифферентность (стр. 32–38)</h3>
+<p>Идея в трёх предложениях.</p>
+<p>Если соперник не может ошибиться, у него есть несколько равных по выгоде вариантов — он индифферентен. Твоя задача не заставить его угадать, а сделать так, чтобы любой его выбор проигрывал. Отсюда: не блефовать в диапазон, который не фолдит.</p>
+<p>Пример из его раздач.</p>
+<p><code>HD3161955296</code> снова: чек-рейз олл-ин в оверпару <code>QQ</code>. У соперника с оверпарой нет решения, где он ошибается — он коллирует и выигрывает. Значит это не блеф, а перевод денег.</p>
+<p>Что делать на столе.</p>
+<p>Перед блефом назвать руку, которую ты выбиваешь. Если такой руки нет — не блефовать.</p>
+<h3>Брансон, «Суперсистема». Агрессия как инструмент</h3>
+<p>Идея в трёх предложениях.</p>
+<p>Ставка нужна не для того, чтобы показать силу, а для того, чтобы заставить соперника ошибиться. Если он платит слишком часто — ты добираешь, если фолдит слишком часто — забираешь банк. Поэтому агрессия не про характер, а про слабость соперника.</p>
+<p>Пример из его раздач.</p>
+<p><code>HD3156966835</code>: оверпара <code>KK</code> на тёрне, соперник чекнул, а ты чекнул следом. Брансон в этом месте ставит не потому, что «у меня сильная рука», а потому что чек даёт бесплатную карту и не приносит денег.</p>
+<p>Что делать на столе.</p>
+<p>Перед ставкой назвать, какую ошибку соперника ты покупаешь: слишком частый колл или слишком частый фолд.</p>
+<h3>Брансон. Чем линии из 70-х отличаются от онлайн-микро</h3>
+<p>Идея в трёх предложениях.</p>
+<p>В живых играх 70-х соперники не замечали частот: лимп с крупной парой работал, потому что стол редко рейзил. В онлайн-микро лимп <code>AA</code> наказывается автоматически: деньги со стола не собираются, а мусор получает дешёвый вход. Линии копировать нельзя, принцип — можно.</p>
+<p>Пример из его раздач.</p>
+<p>Сессия 30.11: <code>AJs</code> в BB против лимп-3-бета. В логике «ловушек» колл выглядит как заманивание, на деле это колл с доминированной рукой. Принцип давления остаётся, ловушки — нет.</p>
+<p>Что делать на столе.</p>
+<p>Из книги брать установку, а не последовательность действий.</p>
+<h3>Брансон. Игра против слабых соперников</h3>
+<p>Идея в трёх предложениях.</p>
+<p>Книга построена на том, что слабого игрока надо переигрывать на его ошибках, а не сбалансированной игрой. В онлайне это переносится частично: чтения по телодвижениям нет, зато есть статистика и линии. Эксплойт у нас строится на цифрах: как часто он фолдит на контбет, как часто рейзит.</p>
+<p>Пример из его раздач.</p>
+<p><code>HD3162065331</code>: два колла на спаренном борде означают, что соперник не фолдит и у него сильный диапазон. Это вывод из линии, а не «чувство игрока».</p>
+<p>Что делать на столе.</p>
+<p>Заводить заметки на соперников по цифрам, а не по ощущениям.</p></div>
+<div class='progress-block'><h3>План чтения</h3><p>обновлено: 2026-12-02 (Минск)</p>
+<h3>План изучения книги Джанды</h3>
+<p>Реалистичный режим: 3 подхода в неделю по 20–25 минут. Чтение плотное, 2 минуты на страницу.</p>
+<p>Одна неделя = одна тема. Неделя закрыта, когда выполнен раздел «закрыто».</p>
+<h3>Неделя 1. Диапазоны и деньги (стр. 18–32)</h3>
+<p>Время: 55–60 минут, три подхода.</p>
+<p>Что читать: шансы банка, эквити, «нельзя ранжировать руки от сильных к слабым», поляризованный и ограниченный диапазоны.</p>
+<p>Упражнение: после чтения открыть <code>chats/pot-odds.md</code> и пересчитать две свои раздачи из сессии 30.11 — шансы против эквити.</p>
+<p>Закрыто, если: можешь объяснить, почему <code>A♦T♦</code> на борде с тремя червами — ограниченный диапазон.</p>
+<p>В Хаб: одна строка в журнал.</p>
+<h3>Неделя 2. Сколько ставить (стр. 105–112)</h3>
+<p>Время: 40 минут, два подхода.</p>
+<p>Что читать: бетсайзинг в цифрах, формула роста банка, почему поляризованный диапазон требует размера под олл-ин на ривере.</p>
+<p>Упражнение: разобрать три своих раздачи, где ставил 1/3 и 2/3, и определить, какой диапазон у тебя был в каждой.</p>
+<p>Закрыто, если: правило «крупный размер для поляризованного, мелкий для ограниченного» применяешь без подсказки.</p>
+<p>В Хаб: паттерн про размеры.</p>
+<h3>Неделя 3. Вэлью и блеф в позиции (стр. 158–175)</h3>
+<p>Время: 60 минут, три подхода.</p>
+<p>Что читать: соотношение вэлью-бетов и блеф-бетов, сколько нужно вэлью на трёх улицах, какая рука годится для вэлью-бета.</p>
+<p>Упражнение: пять спотов в тренажёре с разметкой, цель — 65 процентов совпадения с эталоном.</p>
+<p>Закрыто, если: в тренажёре на спотах-бетах разметка не ниже 65 процентов.</p>
+<p>В Хаб: обновить журнал, состояние.</p>
+<h3>Неделя 4. Ривер (стр. 350–384)</h3>
+<p>Время: 70 минут, три подхода.</p>
+<p>Что читать: вэлью-бет и когда возможен рейз, оптимальный сайзинг, эффект удаления, превращение рук в блеф, овербет.</p>
+<p>Упражнение: разобрать заново <code>HD3162065331</code> (шов двумя парами на спаренном борде) и <code>HD3161954120</code> (ривер на трёх червах).</p>
+<p>Закрыто, если: на вопрос «ставить или чек на ривере» отвечаешь через диапазон соперника, а не через силу своей руки.</p>
+<p>В Хаб: две новые записи-вывода.</p>
+<h3>Что дальше, после четвёртой недели</h3>
+<p>Если первые четыре недели зашли, следующая тема — без позиции: стр. 221–232 (чек-колл против чек-рейза, донк-беты), ещё две недели по тому же режиму.</p>
+<p>Части 2 (префлоп-чарты), 7–10 (тонкие линии флопа и тёрна), 12 (мультипоты), 13 (стеки), 14 (продвинутый сайзинг) — не читать до NL5–NL10. Держать как справочник: открывать под конкретный спор.</p>
+<h3>Как проверяем, что это работает</h3>
+<p>Не по количеству прочитанных страниц, а по цифрам: доля совпадений разметки в тренажёре и число ставок без цели в сессии. Обе метрики уже считаются.</p></div>
+<div class='progress-block'><h3>Что есть в папке</h3><p>обновлено: 2026-12-02 23:23 (Минск)</p>
+<h3>Литература: что есть и что с этим делать</h3>
+<p>Файл собирается скриптом <code>tools/literature_index.py</code>. Руками не править — правки потеряются.</p>
+<table class='lit-table'><tr><th>Книга</th><th>Страниц</th><th>МБ</th><th>Статус</th><th>План чтения</th></tr><tr><td>Matthew_Janda_Applications_of_NoLimit_Holdem_rus.pdf</td><td>515</td><td>5.86</td><td>разобрана</td><td>4 недели: 18–32, 105–112, 158–175, 350–384</td></tr><tr><td>Суперсистема.pdf</td><td>289</td><td>3.28</td><td>разобрана</td><td>2 подхода после Джанды</td></tr></table>
+<h3>Темы и где их читать</h3>
+<table class='lit-table'><tr><th>Тема</th><th>Книга</th><th>Страницы</th><th>Когда читать</th></tr><tr><td>Шансы банка и эквити</td><td>Джанда</td><td>18–32</td><td>сейчас</td></tr><tr><td>Размеры ставок (бетсайзинг)</td><td>Джанда</td><td>105–112</td><td>сейчас</td></tr><tr><td>Вэлью и блеф в позиции</td><td>Джанда</td><td>158–175</td><td>сейчас</td></tr><tr><td>Ривер: вэлью-бет, чек, овербет</td><td>Джанда</td><td>350–384</td><td>сейчас</td></tr><tr><td>Чек-колл против чек-рейза</td><td>Джанда</td><td>221–232</td><td>после базы</td></tr><tr><td>Префлоп-чарты</td><td>Джанда</td><td>46–103</td><td>не читать до NL5–NL10</td></tr><tr><td>Тонкие линии тёрна</td><td>Джанда</td><td>261–348</td><td>не читать до NL5–NL10</td></tr><tr><td>Мультипоты</td><td>Джанда</td><td>387–399</td><td>не читать до NL5–NL10</td></tr><tr><td>Короткие и глубокие стеки</td><td>Джанда</td><td>401–415</td><td>не читать до NL5–NL10</td></tr><tr><td>Продвинутый бетсайзинг</td><td>Джанда</td><td>417+</td><td>не читать до NL5–NL10</td></tr></table></div>
+<div class='progress-block'><h3>Джанда: оценка книги</h3><p>обновлено: 2026-12-02 (Минск)</p>
+<h3>Мэттью Джанда, «Applications of No-Limit Hold'em» (рус.)</h3>
+<p>Файл в облаке: <code>Matthew_Janda_Applications_of_NoLimit_Holdem_rus.pdf</code>, 515 страниц, 14 частей, есть текстовый слой.</p>
+<p>Ниже — разбор книги и честная оценка пользы для Пилота.</p>
+<h3>Как устроена книга</h3>
+<table class='lit-table'><tr><th>Часть</th><th>Стр.</th><th>О чём</th></tr><tr><td>1. Основы</td><td>18–44</td><td>шансы банка, эквити, поляризованный и ограниченный диапазоны, индифферентность</td></tr><tr><td>2. Префлоп</td><td>46–103</td><td>частоты 3-бетов, 4-бетов, защита, чарты</td></tr><tr><td>3. Бетсайзинг на постфлопе</td><td>105–112</td><td>геометрический рост банка, размеры в числах</td></tr><tr><td>4. Ставка на флопе, мы в позиции</td><td>113–156</td><td>защита коллом и рейзом, соотношение блеф-рейзов к вэлью-рейзам</td></tr><tr><td>5. Ставка или чек в позиции</td><td>158–193</td><td>сколько вэлью-бетов и блефов нужно</td></tr><tr><td>6. Флоп без позиции</td><td>195–240</td><td>чек-колл против чек-рейза, донк-беты</td></tr><tr><td>7. 3-бет поты на флопе</td><td>242–259</td><td>сайзинг 3-беттора, защита</td></tr><tr><td>8. Тёрн в позиции</td><td>261–296</td><td>линии после колла и после чека</td></tr><tr><td>9. Тёрн без позиции</td><td>298–326</td><td>игра с дро, донк-бет на тёрне</td></tr><tr><td>10. 3-бет поты на тёрне</td><td>328–348</td><td>два барреля</td></tr><tr><td>11. Ривер</td><td>350–384</td><td>вэлью-бет, оптимальный сайзинг, эффект удаления, овербет</td></tr><tr><td>12. Мультипоты</td><td>387–399</td><td>блеф-кэтчеры, спекулятивные руки</td></tr><tr><td>13. Короткие и глубокие стеки</td><td>401–415</td><td>влияние глубины стека</td></tr><tr><td>14. Продвинутый бетсайзинг</td><td>417+</td><td>нестандартные размеры</td></tr></table>
+<p>Ключевая идея книги — не «как часто», а «почему». Диапазон <b>поляризован</b>, когда состоит из сильных и слабых рук без середины; <b>ограничен</b> (condensed), когда состоит из средних рук. Отсюда следует, чем и как ставить: поляризованный диапазон требует крупных размеров и блефов, ограниченный — мелких ставок и чеков.</p>
+<h3>Оценка полезности: сегодня</h3>
+<p><b>Сильные стороны для текущей ситуации:</b></p>
+<p>1. Книга учит думать диапазонами, а не руками — это ровно то, что мы сейчас отрабатываем в тренажёре при разметке.</p>
+<p>2. Часть 1 даёт базу, которой не хватало: эквити, шансы банка, зачем крупная ставка заставляет соперника вкладывать больше.</p>
+<p>3. Часть 3 (стр. 105–112) — математика размеров: формула роста банка и почему при поляризованном диапазоне нужен размер, позволяющий задвинуть всё на ривере.</p>
+<p>4. Часть 5 (158–193) отвечает на его главную утечку: сколько вэлью-бетов и блефов нужно, чтобы ставка в позиции была осмысленной.</p>
+<p>5. Часть 11 (350–384) — ривер: вэлью-бет, эффект удаления, превращение рук в блеф. Именно там были его ошибки 30.11 (шов двумя парами на спаренном борде).</p>
+<p><b>Слабые стороны и риски:</b></p>
+<p>1. Книга 2013 года, до эпохи солверов. Частоты и чарты в ней — экспертная эвристика, не равновесие. Брать оттуда «проценты» нельзя, а вот логику — можно.</p>
+<p>2. Часть 2 (префлоп-чарты) устарела сильнее всего: у нас уже есть свои чарты по позициям, спорить с Джандой о них смысла нет.</p>
+<p>3. Части 6–10 — очень подробные линии на флопе и тёрне. Для NL2 это перегруз: у соперников нет сбалансированных линий, против которых эти построения работают.</p>
+<p>4. Мультипоты и продвинутый бетсайзинг — не его уровень, пока не закрыты базы.</p>
+<p><b>Итоговая оценка:</b> сегодня 7 из 10, через 3–6 месяцев после починки базы — 9 из 10. Для его текущих утечек полезны примерно 100 страниц из 515: части 1, 3, 5, 11 и выборочно 6 (чек-колл против чек-рейза).</p>
+<h3>Как использовать: план чтения</h3>
+<p>Читать не подряд, а под задачу недели. По 20 минут, одна тема за раз:</p>
+<p>1. <b>Неделя 1:</b> Часть 1, стр. 18–44. После каждого раздела — 3 спота в тренажёре на эту тему.</p>
+<p>2. <b>Неделя 2:</b> Часть 3, стр. 105–112 (размеры) + Часть 5, стр. 158–193 (сколько ставить и блефовать). Тема недели: сайзинг 2/3 против 1/3.</p>
+<p>3. <b>Неделя 3:</b> Часть 11, стр. 350–384 (ривер). Тема: когда ставить ривер, когда чек, когда превращать руку в блеф.</p>
+<p>4. <b>Неделя 4:</b> Часть 6, стр. 221–232 (чек-колл против чек-рейза, донк-беты). Тема: игра без позиции.</p>
+<p>Остальное — как справочник по конкретному спору, а не для чтения целиком.</p>
+<h3>Как использую я</h3>
+<p>1. <b>В эталонах разметки.</b> Книга даёт язык: поляризованный и ограниченный диапазон, индифферентность, эффект удаления. В заметках к эталонам буду ссылаться на главу, а не на «мнение тренера».</p>
+<p>2. <b>В правилах.</b> Из части 3 и 11 добавляю правило сайзинга: крупный размер — когда диапазон поляризован, мелкий — когда ограничен. Это объясняет его же правило «сильная рука — минимум 2/3».</p>
+<p>3. <b>В тренажёре.</b> Добавлю к спотам поле <code>topic</code> (например, «ривер: вэлью-бет против блеф-кэтча») и разбивку ошибок по темам — это то самое «разбивка по улицам», которое у нас в отложенном.</p>
+<p>4. <b>В Хабе.</b> Отдельный паттерн «поляризованный против ограниченного диапазона» — коротко, с примерами из сессий.</p>
+<h3>Что делать прямо сейчас</h3>
+<p>Не начинать с части 2. Начать с части 1, потому что она меняет то, как он размечает руки в тренажёре: если он понимает разницу поляризованного и ограниченного диапазона, спор «колл или фолд» решается сам.</p>
+<p>Первое упражнение: прочитать стр. 30–32 и разобрать по этой логике раздачу <code>HD3161954120</code> (три червы на тёрне): его диапазон там ограничен, а у соперника — поляризован, отсюда и чек на ривере.</p></div>
+<div class='progress-block'><h3>Суперсистема: оценка книги</h3><p>обновлено: 2026-12-02 (Минск)</p>
+<h3>Дойл Брансон, «Суперсистема» (рус.)</h3>
+<p>Файл: <code>литература/Суперсистема.pdf</code>, 289 страниц в этом издании, 3.3 МБ.</p>
+<p>Русский перевод 2001 года (Российская лига интеллектуальных игр), редакция Дмитрия Лесного.</p>
+<p>Оригинал — Super System, первое издание 1978 года, дополненное в 1984 и 1994.</p>
+<h3>Что внутри и где что лежать</h3>
+<table class='lit-table'><tr><th>Раздел</th><th>Автор</th><th>Где в файле</th></tr><tr><td>Автобиография и общая стратегия покера</td><td>Брансон</td><td>начало, ~10–60</td></tr><tr><td>Дро-покер</td><td>Майк Каро</td><td>середина</td></tr><tr><td>Семикарточный стад</td><td>Дэвид Риз</td><td>середина</td></tr><tr><td>Лоуболл, от туза до пятёрки</td><td>Джоуи Хоторн</td><td>середина</td></tr><tr><td>Хай-лоу сплит</td><td>Дэвид Скласки</td><td>ближе к концу</td></tr><tr><td>Безлимитный холдем</td><td>Брансон</td><td>~195–232</td></tr><tr><td>Таблицы вероятностей и глоссарий</td><td>—</td><td>~233–289</td></tr></table>
+<p>Важно: это не 600 страниц оригинала, а сокращённое издание. Но холдем-раздел Брансона на месте.</p>
+<h3>Оценка пользы</h3>
+<p>Сейчас, для NL2 — 4 из 10.</p>
+<p>Через год, когда база закрыта — 6 из 10.</p>
+<p>Что реально можно взять:</p>
+<p>1. Установку. «Играйте в агрессивном стиле» — Брансон строит всю книгу на давлении, а не на ожидании карт. Пилоту это нужно: у него противоположная утечка, он пассивен с сильными руками.</p>
+<p>2. Отношение к деньгам и к дисперсии: главы про то, что банкролл — инструмент, а не счёт.</p>
+<p>3. Чтение соперников и психология — с поправкой, что в онлайне нет телодвижений, но есть статистика и линии.</p>
+<p>Что брать нельзя:</p>
+<p>1. Линии розыгрыша. Раздел про холдем написан для живых игр 70-х: лимп с крупными парами, ловушки, «заманивание». В онлайн-микро это минус EV: лимп <code>AA</code> на NL2 — потеря денег.</p>
+<p>2. Префлоп и размеры. Тогда рейзили 3–5 bb вслепую, не было ни 3-бетов в современном виде, ни защиты блайндов.</p>
+<p>3. Все остальные игры: дро, стад, лоуболл, хай-лоу — не его формат, читать бессмысленно.</p>
+<p>Отдельно про «библию». Библия — да, но для другого времени и других игр. Как исторический документ и мотивация — ценно. Как учебник по NL2 — нет.</p>
+<h3>План чтения</h3>
+<p>Читать после Джанды, не параллельно. Два подхода по 20 минут:</p>
+<p>1. Подход первый: автобиография и «Общая стратегия покера». Выписать три вещи, которые можно применить в онлайн-микро, и три, которые нельзя.</p>
+<p>2. Подход второй: холдем-раздел, страницы 195–232, только главы про агрессию и про игру против слабых соперников. Не читать рекомендации по конкретным рукам как инструкцию.</p>
+<p>Закрыто, когда: можешь назвать, чем агрессия Брансона отличается от агрессии, которую мы отрабатываем в тренажёре — давлением на диапазон, а не ставками «на удачу».</p>
+<h3>Как использую я</h3>
+<p>1. В правилах — как источник языка про давление: «ставка не для того, чтобы показать силу, а чтобы заставить соперника ошибиться».</p>
+<p>2. В тренажёре — никак: линии устарели, эталоны из этой книги брать нельзя.</p>
+<p>3. В конспектах — отдельная тема «агрессия против пассивности» с примерами из его сессий, где он чекал с сильной рукой.</p></div>
+  </div>
+<!--LIT-END-->
+
+  <!-- Вкладка 8: Постфлоп-тренажёр -->
+  <div id="tab-postflop" class="tab-content">
+    <h2>🎯 Постфлоп-тренажёр</h2>
+    <p style="color: var(--muted); margin-bottom: 15px;">Прогресс тренировок и твои сужения диапазонов.</p>
+
+    <div class="progress-block">
+      <div class="btns" style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="panel-btn btn-save" onclick="ppOpen()">▶️ Открыть тренажёр</button>
+        <button class="panel-btn" onclick="ppConnect()">⚙️ Bin ID тренажёра</button>
+        <button class="panel-btn" onclick="ppLoad()">☁️ Обновить из облака</button>
+      </div>
+      <div id="pp-status" style="color: var(--muted); font-size: 12px; margin-top: 10px;"></div>
+    </div>
+
+    <div class="progress-block">
+      <h3>Счёт</h3>
+      <div id="pp-score" style="font-size: 14px;">—</div>
+    </div>
+
+    <div class="progress-block">
+      <h3>Последние ответы</h3>
+      <div id="pp-answers" style="font-size: 13px;">—</div>
+    </div>
+
+    <div class="progress-block">
+      <h3>Сужения диапазонов</h3>
+      <div id="pp-narrow" style="font-size: 13px;">—</div>
+    </div>
+  </div>
+
+  <!-- Вкладка 7: Журнал сессий -->
+  <div id="tab-journal" class="tab-content">
+    <h2>📓 Журнал сессий</h2>
+    <p style="color: var(--muted); margin-bottom: 15px;">Данные из анализатора логов. Руками — только состояние и заметка.</p>
+
+    <div class="progress-block">
+      <h3>Добавить сессию</h3>
+      <div class="input-group">
+        <label>Вставь строку из анализатора (кнопка «📓 Для журнала»)</label>
+        <textarea id="journal-json" rows="3" style="width:100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-family: monospace; font-size: 12px;" placeholder='{"date":"26.11.2026","hands":403,"net":-1.05,"rake":1.05,"preRake":0,"bets":32,"minRaises":1,"limps":1}'></textarea>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
+        <div class="input-group" style="flex:0 0 120px;">
+          <label>Состояние 1–10</label>
+          <input type="number" id="journal-state" min="1" max="10" step="1" placeholder="7">
+        </div>
+        <div class="input-group" style="flex:0 0 150px;">
+          <label>Ставок без цели</label>
+          <input type="number" id="journal-nogoal" min="0" step="1" placeholder="1">
+        </div>
+        <div class="input-group" style="flex:1; min-width:200px;">
+          <label>Заметка</label>
+          <input type="text" id="journal-note" placeholder="что заметил, что сработало">
+        </div>
+      </div>
+      <div style="margin-top:12px;">
+        <button class="panel-btn btn-save" onclick="journalAdd()">Добавить в журнал</button>
+        <button class="panel-btn" onclick="journalClear()">Очистить поле</button>
+      </div>
+    </div>
+
+    <div class="progress-block">
+      <h3>Сессии</h3>
+      <div id="journal-table"></div>
+    </div>
+
+    <div class="progress-block">
+      <h3>Итоги</h3>
+      <div id="journal-totals" style="font-size:14px;"></div>
+    </div>
+
+    <div class="progress-block">
+      <h3>Накопленный результат</h3>
+      <div id="journal-curve"></div>
+      <p style="color: var(--muted); font-size:11px; margin-top:8px;">
+        Красная линия — факт: net плюс мой рейк, то есть до рейка. Синяя — после моего рейка.
+        Разрыв между ними — то, что забирает рейк.
+      </p>
+    </div>
+
+    <div class="progress-block">
+      <h3>Сессии в цифрах</h3>
+      <div id="journal-chart"></div>
+    </div>
+
+    <div class="progress-block">
+      <h3>📊 Ошибки по улицам</h3>
+      <p style="color: var(--muted); font-size:12px; margin-bottom:8px;">По логам: мин-рейзы и чеки с сильной рукой (сет, две пары, трипс, оверпара, топ-пара) первым действием на улице.</p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px;">
+        <div class="input-group"><label>С</label><input type="date" id="se-from"></div>
+        <div class="input-group"><label>По</label><input type="date" id="se-to"></div>
+        <button class="panel-btn" onclick="renderStreetErrors()">Показать</button>
+      </div>
+      <div id="street-errors"></div>
+    </div>
+  </div>
+
+</div>
+
+<div class="bottom-panel">
+  <button class="panel-btn btn-cloud-save" onclick="cloudSave()">☁️ В облако</button>
+  <button class="panel-btn btn-cloud-load" onclick="cloudLoad()">☁️ Из облака</button>
+  <button class="panel-btn" onclick="hubSetupSync()">⚙️ Ключи синка</button>
+  <button class="panel-btn btn-save" onclick="saveData()">💾 Сохранить</button>
+  <button class="panel-btn btn-export" onclick="exportData()">📤 Экспорт</button>
+  <button class="panel-btn btn-import" onclick="document.getElementById('import-file').click()">📥 Импорт</button>
+</div>
+
+<input type="file" id="import-file" accept=".json" onchange="importData(event)">
+<div class="toast" id="toast">Сохранено!</div>
+
+<script>
+  // Данные: планы, ачивки, паттерны — ниже.
+  const fixedPlans = [
+    { id: 1, block: '🏭 Завод', task: 'Якорь реальности', action: 'Сделать фото расчетного листа 4-летней давности, поставить на рабочий стол.', goal: 'Напоминать себе: доход не индексируется, не надо рвать жилы за идею.' },
+    { id: 2, block: '🏭 Завод', task: 'Ритуал отсечения', action: 'Выходя с проходной, снять бейдж/спецовку, сказать вслух: «Работа осталась здесь».', goal: 'Физически и ментально переключить мозг с роли «Мастера» на роль «Человека».' },
+    { id: 3, block: '🏭 Завод', task: 'Стоп «пожарам»', action: 'При абсурде (нет материала, отменили бонусы) — зафиксировать факт письменно и отправить начальству. Перестать быть «буфером».', goal: 'Твоя задача — сообщить о проблеме, а не решать её в одиночку.' },
+    { id: 4, block: '🏭 Завод', task: 'Разрыв контракта', action: 'Принять: топ-менеджеры ездят в отпуск, а ты получаешь только оклад.', goal: 'Избавиться от иллюзий и ожидания благодарности. Ты работаешь за деньги, а не за «спасибо».' },
+    { id: 5, block: '🧱 Ментал', task: 'Правило шлюза', action: 'Дома — никаких разговоров о работе, не читать рабочие чаты без крайней нужды.', goal: 'Защитить личное время и не приносить токсины с завода домой.' },
+    { id: 6, block: '🧱 Ментал', task: 'Метод «Разгрузки»', action: 'Если мысли не лезут в голову — выписать их на бумагу, закрыть лист в столе.', goal: '«Сохранить файл» в голове, чтобы освободить оперативную память для семьи и покера.' },
+    { id: 7, block: '🧱 Ментал', task: 'Разделение контроля', action: 'Выписывать две колонки: «Что я контролирую» и «Что я не контролирую».', goal: 'Фокусироваться только на своих решениях, не тратить нервы на то, что от тебя не зависит.' },
+    { id: 8, block: '🃏 Покер', task: 'Ближайшая цель', action: 'Отыграть до чекпоинта 7 500 рук (5 000 пройдено 23.11). Не смотреть на 10 000 рук.', goal: 'Двигаться маленькими шагами.' },
+    { id: 9, block: '🃏 Покер', task: 'Формат игры', action: 'Базово 2 стола. Третий — только разовый тест с метрикой. Меньше пяти игроков за столом — выхожу со стола.', goal: 'Сохранять концентрацию и глубокое мышление.' },
+    { id: 10, block: '🃏 Покер', task: 'Главное правило', action: 'Ноль красных карточек в трекере (никаких тильт-пушей и олл-инов).', goal: 'Дисциплина важнее денег. Оцениваем себя по решениям, а не по балансу.' },
+    { id: 11, block: '🃏 Покер', task: 'Теория', action: 'Работаем только по 1-му блоку (Префлоп) из старых материалов. Постфлоп пока не трогаем.', goal: 'База важнее сложных концепций.' },
+    { id: 12, block: '🃏 Покер', task: 'Чекпоинты', action: 'Смотрим график на 2500, 5000, 7500 и 10000 руках.', goal: 'Контролировать EV и винрейт, чтобы вовремя остановиться и починить утечки.' },
+    { id: 13, block: '💰 Финансы', task: 'Школы', action: 'Категорически не платить за CatOFF/GreenLine на NL2.', goal: 'На этом этапе это выброшенные деньги и каша в голове.' },
+    { id: 14, block: '💰 Финансы', task: 'Банкролл', action: 'Растим текущие ~$42 до $100.', goal: 'Набрать 20 бай-инов для безопасного перехода на NL5.' },
+    { id: 15, block: '💰 Финансы', task: 'Беккинг', action: 'Не рассматривать «конюшни» (GreenLine и т.д.).', goal: 'Сохранить свободу и играть только на свои деньги.' },
+    { id: 16, block: '🧘 Состояние', task: 'Перед сессией', action: 'Физическая разминка (15-20 минут).', goal: 'Снять кортизол, разогнать кровь, настроиться на игру.' },
+    { id: 17, block: '🧘 Состояние', task: 'Отдых', action: 'Спать не меньше 7-8 часов.', goal: 'Мозгу нужна энергия для строительства новых нейронных связей.' },
+    { id: 18, block: '🧘 Состояние', task: 'Самопрощение', action: 'Разрешить себе ошибаться. Ты не робот.', goal: 'Ошибка в покере — это просто ошибка, а не приговор.' }
+  ];
+
+  const achievementsData = [
+    { block: '🧠 Оцениваю Я (Субъективно)', items: [
+      { id: 'a1', name: 'Разминка', xp: 20, desc: 'Сделал физическую разминку перед сессией.' },
+      { id: 'a2', name: 'Чистый разум', xp: 100, desc: 'Ни разу не открыл слоты/рулетку за сессию.' },
+      { id: 'a3', name: 'Дисциплина таймера', xp: 50, desc: 'Встал на перерыв ровно через час, как по будильнику.' },
+      { id: 'a4', name: 'Заметки', xp: 20, desc: 'Записал 1 утечку оппонента или свой спорный спот для разбора.' }
+    ]},
+    { block: '🤖 Оценивает ИИ (По логам)', items: [
+      { id: 'b1', name: 'Хладнокровие', xp: 100, desc: 'Сфолдил на ривере на рейз или чек-рейз без натса. Сет, флеш, стрит — коллил: это вэлью, а не хладнокровный фолд.' },
+      { id: 'b2', name: 'Терпение', xp: 50, desc: 'Сфолдил 10 раздач подряд мусор по чарту, когда было скучно.' },
+      { id: 'b3', name: 'Тонкое велью', xp: 50, desc: 'Ставка на ривере с рукой средней силы, где оппонент платит с худшей.' }
+    ]},
+    { block: '🟥 Штрафы', items: [
+      { id: 'p1', name: 'Тильт-пуш', xp: -100, desc: 'Сделал олл-ин/блеф на эмоциях без эквити и блокеров.' },
+      { id: 'p2', name: 'Оверплей одной пары', xp: -50, desc: 'Заплатил стек с одной парой (особенно на дровяном/спаренном борде).' },
+      { id: 'p3', name: 'Пробитый стоп-лосс', xp: -50, desc: 'Продолжил играть после того, как достиг лимита потерь.' }
+    ]}
+  ];
+
+  const defaultLessons = [
+    { id: 'l1', title: '🌪 FOMO-Тильт (Зависть к экшену)', body: '<b>Триггер:</b> Вижу, как на 2 столах одновременно оппоненты играют огромные банки с мусором.<br><p><b>Реакция:</b> Появляется скука, чувство упущенной выгоды. Хочется тоже поучаствовать.</p><p><b>Правило:</b> Они играют в рулетку, я играю в покер. Их деньги скоро будут у меня. Я просто жду свои руки. <b>Сит-аут, если чувство не уходит.</b></p>' },
+    { id: 'l2', title: '🎣 Ловушка короткого стека (Автопилот)', body: '<b>Ситуация:</b> Ривер, закрывается флеш/дро, оппонент с коротким стеком идет в олл-ин.<br><p><b>Ошибка:</b> Колл с оверпарой (QQ) из-за мысли «у него мало денег, может, он пихает мусор» + накопившаяся усталость (автопилот).</p><p><b>Правило:</b> На NL2 короткий стек на ривере при закрывшемся дро пихает <b>только натс</b>. Это не блеф. <b>Фолд.</b></p>' },
+    { id: 'l3', title: '🤓 Fancy Play Syndrome (Синдром слишком умного)', body: '<b>Ситуация:</b> У меня на ривере натс, оппонент чекает. Я делаю микробет в надежде, что он решит, что я блефую, и запушит.<br><p><b>Ошибка:</b> Усложнение игры. Попытка играть в шахматы с человеком, который играет в шашки.</p><p><b>Правило:</b> С натсом на ривере — ставь <b>50–75% банка</b>. Просто забирай его деньги. Не умничай.</p>' }
+  ];
+
+  document.addEventListener('DOMContentLoaded', () => {
+    window.switchTab = function(tabId, btnElement) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + tabId).classList.add('active');
+      btnElement.classList.add('active');
+      localStorage.setItem('lastActiveTab', tabId);
+    };
+
+    const lastTab = localStorage.getItem('lastActiveTab');
+    if (lastTab) {
+      const btns = document.querySelectorAll('.tab-btn');
+      btns.forEach(btn => {
+        if (btn.getAttribute('onclick').includes(lastTab)) btn.click();
+      });
+    }
+
+    // ПЛАН
+    const planContainer = document.getElementById('plan-container');
+    const doneCountEl = document.getElementById('plan-done-count');
+    const totalCountEl = document.getElementById('plan-total-count');
+    let customPlans = JSON.parse(localStorage.getItem('hub_custom_plans') || '[]');
+
+    function renderPlan() {
+      planContainer.innerHTML = '';
+      let currentBlock = '';
+      let doneCount = 0;
+      const allPlans = [...fixedPlans.map(p => ({ ...p, isFixed: true })), ...customPlans.map(p => ({ ...p, isFixed: p.isFixed }))];
+      allPlans.sort((a, b) => a.block.localeCompare(b.block));
+
+      allPlans.forEach(item => {
+        const status = parseInt(localStorage.getItem('hub_boloto_' + item.id) || '0');
+        if (status === 2) doneCount++;
+        if (item.block !== currentBlock) {
+          currentBlock = item.block;
+          const blockTitle = document.createElement('div');
+          blockTitle.className = 'plan-block-title';
+          blockTitle.textContent = currentBlock;
+          planContainer.appendChild(blockTitle);
+        }
+        const icons = ['⬜', '🔄', '✅'];
+        const el = document.createElement('div');
+        el.className = 'plan-item' + (status === 2 ? ' done' : '');
+        el.onclick = (e) => { if(e.target.tagName !== 'BUTTON') togglePlanStatus(item.id); };
+        
+        let actionButtons = item.isFixed ? '<span class="icon-lock" title="Жесткая фиксация">🔒</span>' : `<button class="btn-del-plan" onclick="deletePlan('${item.id}')" title="Удалить">✕</button>`;
+        
+        el.innerHTML = `
+          <div class="plan-status">${icons[status]}</div>
+          <div class="plan-content">
+            <div class="plan-task">${item.task}</div>
+            <div class="plan-action">${item.action}</div>
+            <div class="plan-goal">Цель: ${item.goal}</div>
+          </div>
+          ${actionButtons}
+        `;
+        planContainer.appendChild(el);
+      });
+      doneCountEl.textContent = doneCount;
+      totalCountEl.textContent = allPlans.length;
+    }
+
+    window.togglePlanStatus = function(id) {
+      let status = parseInt(localStorage.getItem('hub_boloto_' + id) || '0');
+      status = (status + 1) % 3; 
+      localStorage.setItem('hub_boloto_' + id, status);
+      renderPlan();
+    };
+
+    window.addNewPlan = function() {
+      const block = document.getElementById('plan-block').value;
+      const task = document.getElementById('plan-task').value.trim();
+      const action = document.getElementById('plan-action').value.trim();
+      const goal = document.getElementById('plan-goal').value.trim();
+      const isFixed = document.getElementById('plan-fixed').checked;
+      if (!task || !action) { showToast('⚠️ Заполни хотя бы Задачу и Действие!'); return; }
+      const newPlan = { id: 'cp_' + Date.now(), block, task, action, goal: goal || 'Без цели', isFixed };
+      customPlans.push(newPlan);
+      localStorage.setItem('hub_custom_plans', JSON.stringify(customPlans));
+      document.getElementById('plan-task').value = '';
+      document.getElementById('plan-action').value = '';
+      document.getElementById('plan-goal').value = '';
+      document.getElementById('plan-fixed').checked = false;
+      renderPlan();
+      showToast('✅ План добавлен!');
+    };
+
+    window.deletePlan = function(id) {
+      if (!confirm('Удалить этот план?')) return;
+      customPlans = customPlans.filter(p => p.id !== id);
+      localStorage.setItem('hub_custom_plans', JSON.stringify(customPlans));
+      localStorage.removeItem('hub_boloto_' + id);
+      renderPlan();
+    };
+    renderPlan(); 
+
+    // УРОКИ
+    const lessonsContainer = document.getElementById('lessons-container');
+    let lessons = JSON.parse(localStorage.getItem('hub_lessons'));
+    if (!lessons || lessons.length === 0) { lessons = defaultLessons; localStorage.setItem('hub_lessons', JSON.stringify(lessons)); }
+
+    window.renderLessons = function() {
+      lessonsContainer.innerHTML = '';
+      lessons.forEach((lesson, index) => {
+        const el = document.createElement('div');
+        el.className = 'lesson-card';
+        el.onclick = (e) => { if(e.target.tagName !== 'BUTTON') toggleLesson(el); };
+        el.innerHTML = `
+          <div class="lesson-header">
+            <span>${lesson.title}</span>
+            <div><span class="arrow" style="margin-right: 10px;">▼</span><button class="btn-del-lesson" onclick="deleteLesson(${index})" title="Удалить">✕</button></div>
+          </div>
+          <div class="lesson-body">${lesson.body}</div>
+        `;
+        lessonsContainer.appendChild(el);
+      });
+    };
+
+    window.toggleLesson = function(element) {
+      document.querySelectorAll('.lesson-card').forEach(card => { if (card !== element) card.classList.remove('open'); });
+      element.classList.toggle('open');
+    };
+
+    window.addLesson = function() {
+      const title = document.getElementById('lesson-title').value.trim();
+      const body = document.getElementById('lesson-body').value.trim();
+      if (!title || !body) { showToast('⚠️ Заполни название и текст паттерна!'); return; }
+      lessons.push({ id: 'l' + Date.now(), title, body });
+      localStorage.setItem('hub_lessons', JSON.stringify(lessons));
+      document.getElementById('lesson-title').value = '';
+      document.getElementById('lesson-body').value = '';
+      renderLessons();
+      showToast('✅ Паттерн добавлен!');
+    };
+
+    window.deleteLesson = function(index) {
+      if (!confirm('Удалить этот паттерн?')) return;
+      lessons.splice(index, 1);
+      localStorage.setItem('hub_lessons', JSON.stringify(lessons));
+      renderLessons();
+    };
+    renderLessons();
+
+    // СКРИНШОТЫ
+    const screenshotsList = document.getElementById('screenshots-list');
+    let screenshots = JSON.parse(localStorage.getItem('hub_screenshots') || '[]');
+
+    function renderScreenshots() {
+      screenshotsList.innerHTML = '';
+      screenshots.forEach((shot, index) => {
+        const el = document.createElement('div');
+        el.className = 'screenshot-item';
+        el.innerHTML = `<a href="${shot.url}" target="_blank" class="screenshot-link">📸 ${shot.title}</a><button class="screenshot-del" onclick="deleteScreenshot(${index})" title="Удалить">✕</button>`;
+        screenshotsList.appendChild(el);
+      });
+    }
+
+    window.addScreenshotURL = function() {
+      const title = document.getElementById('screenshot-title').value.trim();
+      const url = document.getElementById('screenshot-url').value.trim();
+      if (!title || !url) { showToast('⚠️ Заполни и название, и ссылку!'); return; }
+      screenshots.push({ title, url });
+      localStorage.setItem('hub_screenshots', JSON.stringify(screenshots));
+      document.getElementById('screenshot-title').value = '';
+      document.getElementById('screenshot-url').value = '';
+      renderScreenshots();
+      showToast('✅ Ссылка добавлена!');
+    };
+
+    window.addScreenshotFile = function(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const title = document.getElementById('screenshot-title').value.trim() || 'Загруженный скриншот';
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const MAX_WIDTH = 600;
+          const scale = MAX_WIDTH / img.width;
+          canvas.width = MAX_WIDTH;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const base64Url = canvas.toDataURL('image/jpeg', 0.7);
+          screenshots.push({ title, url: base64Url });
+          try {
+            localStorage.setItem('hub_screenshots', JSON.stringify(screenshots));
+            renderScreenshots();
+            document.getElementById('screenshot-title').value = '';
+            showToast('✅ Файл загружен!');
+          } catch (err) { showToast('⚠️ Ошибка: память переполнена. Удали старые.'); }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    };
+
+    window.deleteScreenshot = function(index) {
+      if (!confirm('Удалить эту запись?')) return;
+      screenshots.splice(index, 1);
+      localStorage.setItem('hub_screenshots', JSON.stringify(screenshots));
+      renderScreenshots();
+    };
+    renderScreenshots();
+
+    // ССЫЛКИ
+    const customLinksList = document.getElementById('custom-links-list');
+    let customLinks = JSON.parse(localStorage.getItem('hub_custom_links') || '[]');
+
+    window.renderCustomLinks = function() {
+      customLinksList.innerHTML = '';
+      if (customLinks.length === 0) { customLinksList.innerHTML = '<div style="color: var(--muted); font-size: 13px; text-align: center; padding: 10px;">Пока нет добавленных материалов.</div>'; return; }
+      customLinks.forEach((link, index) => {
+        const el = document.createElement('div');
+        el.className = 'screenshot-item';
+        el.innerHTML = `<a href="${link.url}" target="_blank" class="screenshot-link">🔗 ${link.title}</a><button class="screenshot-del" onclick="deleteCustomLink(${index})" title="Удалить">✕</button>`;
+        customLinksList.appendChild(el);
+      });
+    };
+
+    window.addCustomLink = function() {
+      const title = document.getElementById('custom-link-title').value.trim();
+      let url = document.getElementById('custom-link-url').value.trim();
+      if (!title || !url) { showToast('⚠️ Заполни название и ссылку!'); return; }
+      if (!url.startsWith('http://') && !url.startsWith('https://')) url = 'https://' + url;
+      customLinks.push({ title, url });
+      localStorage.setItem('hub_custom_links', JSON.stringify(customLinks));
+      document.getElementById('custom-link-title').value = '';
+      document.getElementById('custom-link-url').value = '';
+      renderCustomLinks();
+      showToast('✅ Материал добавлен!');
+    };
+
+    window.deleteCustomLink = function(index) {
+      if (!confirm('Удалить эту ссылку?')) return;
+      customLinks.splice(index, 1);
+      localStorage.setItem('hub_custom_links', JSON.stringify(customLinks));
+      renderCustomLinks();
+    };
+    renderCustomLinks();
+
+    // АЧИВКИ
+    const achievContainer = document.getElementById('achiev-container');
+    const xpTotalEl = document.getElementById('achiev-total-xp');
+    const gradeEl = document.getElementById('achiev-grade');
+    const historyContainer = document.getElementById('history-container');
+    let history = JSON.parse(localStorage.getItem('hub_history') || '[]');
+
+    function renderAchievements() {
+      achievContainer.innerHTML = '';
+      let totalXP = 0;
+      achievementsData.forEach(group => {
+        const blockTitle = document.createElement('div');
+        blockTitle.className = 'achiev-block-title';
+        blockTitle.textContent = group.block;
+        achievContainer.appendChild(blockTitle);
+        group.items.forEach(item => {
+          const isDone = localStorage.getItem('hub_achiev_' + item.id) === 'true';
+          if (isDone) totalXP += item.xp;
+          const isPenalty = item.xp < 0;
+          const el = document.createElement('div');
+          el.className = `achiev-item ${isDone ? 'done' : ''} ${isPenalty ? 'penalty' : ''}`;
+          el.onclick = () => toggleAchiev(item.id);
+          el.innerHTML = `
+            <div class="achiev-checkbox">${isDone ? (isPenalty ? '✗' : '✓') : ''}</div>
+            <div class="achiev-meta">
+              <div class="achiev-top"><span class="achiev-name">${item.name}</span><span class="achiev-xp-val">${isPenalty ? '' : '+'}${item.xp} XP</span></div>
+              <div class="achiev-desc">${item.desc}</div>
+            </div>
+          `;
+          achievContainer.appendChild(el);
+        });
+      });
+      xpTotalEl.textContent = `${totalXP} XP`;
+      if (totalXP < 0) xpTotalEl.classList.add('negative'); else xpTotalEl.classList.remove('negative');
+      let grade = "Сессия-разминка";
+      if (totalXP < 0) grade = "☠️ Сессия-катастрофа";
+      else if (totalXP >= 350) grade = "👑 Сессия-мечта. Ты — хладнокровный робот";
+      else if (totalXP >= 250) grade = "🔥 Отличная сессия!";
+      else if (totalXP >= 150) grade = "Хорошая рабочая сессия";
+      gradeEl.textContent = grade;
+    }
+
+    window.toggleAchiev = function(id) {
+      const current = localStorage.getItem('hub_achiev_' + id) === 'true';
+      localStorage.setItem('hub_achiev_' + id, !current);
+      renderAchievements();
+    };
+
+    window.saveSession = function() {
+      const xp = parseInt(xpTotalEl.textContent) || 0;
+      const grade = gradeEl.textContent;
+      const date = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const sessionData = { date, xp, grade };
+      history.unshift(sessionData);
+      localStorage.setItem('hub_history', JSON.stringify(history));
+      renderHistory();
+      showToast('✅ Сессия сохранена в историю!');
+      achievementsData.forEach(group => { group.items.forEach(item => localStorage.setItem('hub_achiev_' + item.id, 'false')); });
+      renderAchievements();
+    };
+
+    function renderHistory() {
+      historyContainer.innerHTML = '';
+      if (history.length === 0) { historyContainer.innerHTML = '<div style="color: var(--muted); font-size: 13px; text-align: center; padding: 10px;">Пока пусто.</div>'; return; }
+      history.forEach(item => {
+        const el = document.createElement('div');
+        el.className = 'history-item';
+        el.innerHTML = `<div class="date">${item.date}</div><div class="xp">${item.xp} XP</div>`;
+        historyContainer.appendChild(el);
+      });
+    }
+    renderAchievements();
+    renderHistory();
+
+    // ПРОГРЕСС
+    const bankrollInput = document.getElementById('bankroll-input');
+    const bankrollFill = document.getElementById('bankroll-fill');
+    const handsInput = document.getElementById('hands-input');
+    const handsFill = document.getElementById('hands-fill');
+    const handsCurrent = document.getElementById('hands-current');
+    const handsRemaining = document.getElementById('hands-remaining');
+    const targetBankrollInput = document.getElementById('target-bankroll-input');
+    const targetHandsInput = document.getElementById('target-hands-input');
+
+    function updateProgressUI() {
+      const targetBankroll = parseFloat(localStorage.getItem('hub_target_bankroll') || '100');
+      const targetHands = parseInt(localStorage.getItem('hub_target_hands') || '5000');
+      targetBankrollInput.value = targetBankroll;
+      targetHandsInput.value = targetHands;
+      const bankroll = parseFloat(localStorage.getItem('hub_bankroll') || '0');
+      bankrollInput.value = bankroll > 0 ? bankroll : '';
+      let bankrollPct = (bankroll / targetBankroll) * 100;
+      if (bankrollPct > 100) bankrollPct = 100; if (bankrollPct < 0) bankrollPct = 0;
+      bankrollFill.style.width = bankrollPct + '%';
+      const hands = parseInt(localStorage.getItem('hub_hands') || '0');
+      handsInput.value = hands > 0 ? hands : '';
+      let handsPct = (hands / targetHands) * 100;
+      if (handsPct > 100) handsPct = 100; if (handsPct < 0) handsPct = 0;
+      handsFill.style.width = handsPct + '%';
+      handsCurrent.textContent = hands;
+      let remaining = targetHands - hands; if (remaining < 0) remaining = 0;
+      handsRemaining.textContent = remaining;
+    }
+
+    bankrollInput.addEventListener('input', (e) => { localStorage.setItem('hub_bankroll', e.target.value || 0); updateProgressUI(); });
+    handsInput.addEventListener('input', (e) => { localStorage.setItem('hub_hands', e.target.value || 0); updateProgressUI(); });
+    targetBankrollInput.addEventListener('input', (e) => { localStorage.setItem('hub_target_bankroll', e.target.value || 100); updateProgressUI(); });
+    targetHandsInput.addEventListener('input', (e) => { localStorage.setItem('hub_target_hands', e.target.value || 2500); updateProgressUI(); });
+    updateProgressUI();
+
+    // ЧЕК-ЛИСТ
+    const checkboxes = document.querySelectorAll('.save-trigger');
+    checkboxes.forEach((box, index) => {
+      const saved = localStorage.getItem('hub_checkbox_' + index);
+      if (saved === 'true') box.checked = true;
+      box.addEventListener('change', () => { localStorage.setItem('hub_checkbox_' + index, box.checked); });
+    });
+
+    // ТОСТЫ И ЭКСПОРТ/ИМПОРТ
+    window.showToast = function(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 3000);
+    };
+
+    window.saveData = function() { showToast('✅ Все данные сохранены локально'); };
+
+    window.exportData = function() {
+      const data = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key.startsWith('hub_') || key === 'lastActiveTab') data[key] = localStorage.getItem(key);
+      }
+      if (Object.keys(data).length === 0) { showToast('⚠️ Нет данных для экспорта'); return; }
+      const json = JSON.stringify(data, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const date = new Date();
+      const dateStr = `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+      a.href = url;
+      a.download = `poker_hub_backup_${dateStr}.json`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('📤 Экспорт готов');
+    };
+
+    window.importData = function(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = JSON.parse(e.target.result);
+          Object.keys(data).forEach(key => { localStorage.setItem(key, data[key]); });
+          showToast('📥 Данные загружены! Обновление...');
+          setTimeout(() => { location.reload(); }, 1000);
+        } catch (err) { alert('Ошибка импорта: неверный формат файла.'); } 
+        finally { event.target.value = ''; }
+      };
+      reader.readAsText(file);
+    };
+
+    // --- ОБЛАЧНАЯ СИНХРОНИЗАЦИЯ (JSONBin.io) ---
+    const HUB_SYNC_KEY = 'hub_sync_config';
+    function hubSyncCfg() {
+      try { return JSON.parse(localStorage.getItem(HUB_SYNC_KEY) || '{}'); } catch(e) { return {}; }
+    }
+
+    window.hubSetupSync = function() {
+      const cur = hubSyncCfg();
+      const binId = prompt('Bin ID из JSONBin.io:', cur.binId || '');
+      if (binId === null) return;
+      const apiKey = prompt('X-Master-Key из JSONBin.io:', cur.apiKey || '');
+      if (apiKey === null) return;
+      localStorage.setItem(HUB_SYNC_KEY, JSON.stringify({ binId: binId.trim(), apiKey: apiKey.trim() }));
+      showToast('✅ Ключи сохранены. Жми «В облако».');
+    };
+
+    window.cloudSave = async function() {
+      const cfg = hubSyncCfg();
+      if (!cfg.binId || !cfg.apiKey) { window.hubSetupSync(); return; }
+      const data = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key === HUB_SYNC_KEY) continue;
+        if (key.startsWith('hub_') || key === 'lastActiveTab') data[key] = localStorage.getItem(key);
+      }
+      try {
+        const shots = JSON.parse(data['hub_screenshots'] || '[]');
+        if (Array.isArray(shots)) data['hub_screenshots'] = JSON.stringify(shots.filter(s => !String(s.url || '').startsWith('data:')));
+      } catch(e) {}
+      showToast('⏳ Сохранение в облако...');
+      try {
+        const res = await fetch('https://api.jsonbin.io/v3/b/' + cfg.binId, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'X-Master-Key': cfg.apiKey },
+          body: JSON.stringify({ savedAt: new Date().toISOString(), data: data })
+        });
+        if (res.ok) showToast('✅ Сохранено в облако!');
+        else showToast('❌ JSONBin: ошибка ' + res.status + ' (Bin ID или ключ)');
+      } catch(e) { showToast('❌ Ошибка сети'); }
+    };
+
+    window.cloudLoad = async function() {
+      const cfg = hubSyncCfg();
+      if (!cfg.binId || !cfg.apiKey) { window.hubSetupSync(); return; }
+      if (!confirm('Загрузить из облака? Локальные данные будут перезаписаны (картинки-скриншоты останутся).')) return;
+      showToast('⏳ Загрузка из облака...');
+      try {
+        const res = await fetch('https://api.jsonbin.io/v3/b/' + cfg.binId + '/latest', { headers: { 'X-Master-Key': cfg.apiKey } });
+        if (!res.ok) { showToast('❌ JSONBin: ошибка ' + res.status); return; }
+        const json = await res.json();
+        const data = (json.record && json.record.data) || {};
+        if (!data || Object.keys(data).length === 0) { showToast('⚠️ В облаке пусто'); return; }
+        Object.keys(data).forEach(key => {
+          if (key === 'hub_screenshots') {
+            let localShots = [];
+            try { localShots = JSON.parse(localStorage.getItem(key) || '[]'); } catch(e) {}
+            if (Array.isArray(localShots) && localShots.some(s => String(s.url || '').startsWith('data:'))) return;
+          }
+          localStorage.setItem(key, data[key]);
+        });
+        showToast('✅ Данные загружены! Перезагрузка...');
+        setTimeout(() => location.reload(), 1000);
+      } catch(e) { showToast('❌ Ошибка сети'); }
+    };
+  });
+</script>
+
+<script>
+/* ЖУРНАЛ СЕССИЙ: хранится в localStorage как hub_journal, синкается в облако вместе с остальным. */
+(function () {
+  const KEY = 'hub_journal';
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; }
+  }
+  function save(list) {
+    localStorage.setItem(KEY, JSON.stringify(list));
+  }
+
+  function fmt(v, d) {
+    const n = Number(v) || 0;
+    return (n >= 0 ? '+' : '−') + Math.abs(n).toFixed(d === undefined ? 2 : d);
+  }
+
+  function render() {
+    const list = load();
+    const box = document.getElementById('journal-table');
+    const totals = document.getElementById('journal-totals');
+    const chart = document.getElementById('journal-chart');
+    if (!box) return;
+
+    if (!list.length) {
+      box.innerHTML = '<p style="color: var(--muted);">Пока пусто. Добавь первую сессию из анализатора.</p>';
+      if (totals) totals.innerHTML = '';
+      if (chart) chart.innerHTML = '';
+      return;
+    }
+
+    const rows = list.map((e, i) => `
+      <div class="journal-card">
+        <div class="jc-head">
+          <b>${e.date || ''}</b>
+          <span class="jc-num">${e.hands || 0} рук</span>
+          <span class="jc-net" style="color:${(Number(e.net) || 0) >= 0 ? '#10b981' : '#ef4444'}">${fmt(e.net)}</span>
+          <span class="jc-num">рейк $${(Number(e.rake) || 0).toFixed(2)}</span>
+          <span class="jc-num">до рейка ${fmt(e.preRake)}</span>
+          <span class="jc-num">без цели: ${e.noGoal === undefined || e.noGoal === '' ? '—' : e.noGoal}</span>
+          <span class="jc-num">состояние: ${e.state || '—'}</span>
+          <button class="panel-btn jc-del" style="padding:2px 8px; font-size:11px;" onclick="journalDelete(${i})">×</button>
+        </div>
+        ${e.note ? `<div class="jc-note">${(e.note || '').replace(/</g, '&lt;')}</div>` : ''}
+      </div>`).join('');
+
+    box.innerHTML = `<div class="journal-list">${rows}</div>`;
+
+    const hands = list.reduce((a, e) => a + (Number(e.hands) || 0), 0);
+    const net = list.reduce((a, e) => a + (Number(e.net) || 0), 0);
+    const rake = list.reduce((a, e) => a + (Number(e.rake) || 0), 0);
+    const bets = list.reduce((a, e) => a + (Number(e.bets) || 0), 0);
+    const bad = list.reduce((a, e) => a + (Number(e.noGoal) || 0), 0);
+    const badKnown = list.filter(e => e.noGoal !== undefined && e.noGoal !== '').length;
+    if (totals) {
+      totals.innerHTML = `Сессий: <b>${list.length}</b> · рук: <b>${hands}</b> · net: <b>${fmt(net)}</b> · рейк: <b>$${rake.toFixed(2)}</b>`
+        + (hands ? ` · net на 100 рук: <b>${(net / (hands / 100)).toFixed(2)}</b>` : '')
+        + (badKnown ? ` · ставок без цели: <b>${bad}</b> за ${badKnown} сессий` : '');
+    }
+
+    /* cumCurve: накопительный результат — до рейка и после */
+    const curve = document.getElementById('journal-curve');
+    if (curve) {
+      let accNet = 0, accPre = 0;
+      const points = list.map(e => {
+        const net = Number(e.net) || 0;
+        const rakeMine = Number(e.rake) || 0;
+        const preKnown = e.preRake !== undefined && e.preRake !== null && e.preRake !== "" ? Number(e.preRake) : null;
+        accNet += net;
+        accPre += preKnown === null ? net + rakeMine : preKnown;
+        return { date: e.date || '', net: accNet, pre: accPre };
+      });
+
+      const all = points.flatMap(p => [p.net, p.pre, 0]);
+      const min = Math.min(...all), max = Math.max(...all);
+      const span = (max - min) || 1;
+      const W = 640, H = 160, pad = 8;
+
+      const x = i => pad + (points.length === 1 ? (W - 2 * pad) / 2 : i * (W - 2 * pad) / (points.length - 1));
+      const y = v => pad + (max - v) / span * (H - 2 * pad);
+
+      const path = key => points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).join(' ');
+      const zeroY = y(0).toFixed(1);
+      const last = points[points.length - 1];
+
+      curve.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto;">
+          <line x1="${pad}" y1="${zeroY}" x2="${W - pad}" y2="${zeroY}" stroke="#475569" stroke-dasharray="4 4" stroke-width="1"/>
+          <path d="${path('pre')}" fill="none" stroke="#ef4444" stroke-width="2"/>
+          <path d="${path('net')}" fill="none" stroke="#3b82f6" stroke-width="2"/>
+          ${points.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.net).toFixed(1)}" r="2.5" fill="#3b82f6"/>`).join('')}
+          ${points.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.pre).toFixed(1)}" r="2.5" fill="#ef4444"/>`).join('')}
+          <text x="${pad}" y="${H - 2}" fill="#94a3b8" font-size="10">${points[0].date.slice(0, 5)}</text>
+          <text x="${W - pad}" y="${H - 2}" fill="#94a3b8" font-size="10" text-anchor="end">${last.date.slice(0, 5)}</text>
+          <text x="${pad + 4}" y="${pad + 10}" fill="#ef4444" font-size="11">до рейка ${fmt(last.pre)}</text>
+          <text x="${pad + 4}" y="${pad + 24}" fill="#3b82f6" font-size="11">после рейка ${fmt(last.net)}</text>
+        </svg>`;
+    }
+
+    if (chart) {
+      /* таблица сессий: bb/100 и мой рейк */
+      const head = `<div class="jrow jhead">
+        <span>Дата</span><span class="jt">Руки</span><span class="jt">Net</span>
+        <span class="jt">bb/100</span><span class="jt">Мой рейк</span><span class="jt">До рейка</span>
+        <span class="jt">Состояние</span><span class="jt">Без цели</span></div>`;
+      const rows = list.map(e => {
+        const net = Number(e.net) || 0;
+        const hands = Number(e.hands) || 0;
+        const bb = hands ? (net / 0.02) / (hands / 100) : 0;
+        const color = net >= 0 ? '#10b981' : '#ef4444';
+        return `<div class="jrow">
+          <span>${String(e.date || '').slice(0, 5)}</span>
+          <span class="jt">${hands}</span>
+          <span class="jt" style="color:${color};">${fmt(net)}</span>
+          <span class="jt" style="color:${bb >= 0 ? '#10b981' : '#ef4444'};">${bb.toFixed(1)}</span>
+          <span class="jt">$${(Number(e.rake) || 0).toFixed(2)}</span>
+          <span class="jt">${fmt(Number(e.preRake) || 0)}</span>
+          <span class="jt">${e.state || '—'}</span>
+          <span class="jt">${e.noGoal === undefined || e.noGoal === '' ? '—' : e.noGoal}</span>
+        </div>`;
+      }).join('');
+      chart.innerHTML = head + rows;
+    }
+  }
+
+  window.journalAdd = function () {
+    const raw = (document.getElementById('journal-json').value || '').trim();
+    if (!raw) { showToast('❌ Вставь строку из анализатора'); return; }
+    let obj;
+    try { obj = JSON.parse(raw); } catch (e) { showToast('❌ Это не JSON'); return; }
+    const list = load();
+    obj.state = document.getElementById('journal-state').value || '';
+    obj.noGoal = document.getElementById('journal-nogoal').value === '' ? '' : Number(document.getElementById('journal-nogoal').value);
+    obj.note = document.getElementById('journal-note').value || '';
+    list.push(obj);
+    save(list);
+    document.getElementById('journal-json').value = '';
+    document.getElementById('journal-state').value = '';
+    document.getElementById('journal-nogoal').value = '';
+    document.getElementById('journal-note').value = '';
+    render();
+    showToast('✅ Сессия добавлена');
+  };
+
+  window.journalDelete = function (i) {
+    const list = load();
+    if (!confirm('Удалить сессию ' + (list[i] && list[i].date) + '?')) return;
+    list.splice(i, 1);
+    save(list);
+    render();
+  };
+
+  window.journalClear = function () {
+    document.getElementById('journal-json').value = '';
+  };
+
+  document.addEventListener('DOMContentLoaded', render);
+  if (document.readyState !== 'loading') render();
+})();
+</script>
+
+<script>
+/* ПОСТФЛОП: читаем бин тренажёра и показываем прогресс */
+(function () {
+  const CFG_KEY = "hub_pp_config";
+
+  function cfg() {
+    try { return JSON.parse(localStorage.getItem(CFG_KEY) || "{}"); } catch (e) { return {}; }
+  }
+
+  function masterKey() {
+    try {
+      const hub = JSON.parse(localStorage.getItem("hub_sync_config") || "{}");
+      return hub.apiKey || "";
+    } catch (e) { return ""; }
+  }
+
+  window.ppOpen = function () {
+    window.open("../postflop-trainer/index.html?v=" + Date.now(), "_blank");
+  };
+
+  window.ppConnect = function () {
+    const cur = cfg();
+    const id = prompt("Bin ID постфлоп-тренажёра:", cur.binId || "");
+    if (id === null) return;
+    localStorage.setItem(CFG_KEY, JSON.stringify({ binId: id.trim() }));
+    showToast("Bin ID сохранён");
+    window.ppLoad();
+  };
+
+  window.ppLoad = async function () {
+    const c = cfg();
+    const key = masterKey();
+    const status = document.getElementById("pp-status");
+    if (!c.binId) { status.textContent = "Не задан Bin ID тренажёра — нажми «⚙️ Bin ID тренажёра»."; return; }
+    if (!key) { status.textContent = "В Хабе не подключена синхронизация — нужен ключ. Нажми «⚙️ Ключи синка»."; return; }
+
+    status.textContent = "Загружаю...";
+    try {
+      const res = await fetch("https://api.jsonbin.io/v3/b/" + c.binId + "/latest", { headers: { "X-Master-Key": key } });
+      if (!res.ok) { status.textContent = "Ошибка JSONBin: " + res.status; return; }
+      const json = await res.json();
+      const rec = json.record || {};
+      render(rec, json.metadata && json.metadata.updatedAt);
+    } catch (e) {
+      status.textContent = "Ошибка сети";
+    }
+  };
+
+  function render(rec, updatedAt) {
+    const status = document.getElementById("pp-status");
+    let when = updatedAt ? new Date(updatedAt).toLocaleString("ru-RU") : "";
+    if (!when && rec && rec.savedAt) { /* savedAtFallback */
+      const n = Number(rec.savedAt);
+      if (!isNaN(n) && n > 0) when = new Date(n).toLocaleString("ru-RU");
+      else when = String(rec.savedAt);
+    }
+    status.textContent = "Обновлено: " + (when || "—");
+
+    const st = rec.stats || {};
+    const answers = rec.answers || [];
+    const narrowed = rec.narrowed || [];
+    const goalPct = st.answered ? Math.round(100 * st.goal / st.answered) : 0;
+    const planPct = st.answered ? Math.round(100 * st.plan / st.answered) : 0;
+
+    document.getElementById("pp-score").innerHTML =
+      `Решений: <b>${st.answered || 0}</b> · цель названа: <b>${st.goal || 0}</b> (${goalPct}%) · план назван: <b>${st.plan || 0}</b> (${planPct}%)`;
+
+    if (!answers.length) {
+      document.getElementById("pp-answers").innerHTML = "<span style='color:var(--muted)'>Пока нет ответов.</span>";
+    } else {
+      document.getElementById("pp-answers").innerHTML = answers.slice(-3).reverse().map(a => `
+        <div style="background:#0b1324; border:1px solid var(--border); border-radius:8px; padding:8px; margin-bottom:6px;">
+          <div><b>${a.hand}</b> · ${a.street} · ${a.board} · ${a.hole} · ${a.position}</div>
+          <div style="color:var(--muted);">действие: ${a.action || "—"} ${a.actOk === null ? "(эталон не задан)" : (a.actOk ? "✅" : "❌")}</div>
+          <div>цель: «${(a.goal || "").replace(/</g, "&lt;")}» ${a.goalOk ? "<span style='color:#10b981'>✅</span>" : "<span style='color:#f59e0b'>⚠️</span>"}</div>
+          <div>план: «${(a.plan || "").replace(/</g, "&lt;")}» ${a.planOk ? "<span style='color:#10b981'>✅</span>" : "<span style='color:#f59e0b'>⚠️</span>"}</div>
+        </div>`).join("");
+    }
+
+    if (!narrowed.length) {
+      document.getElementById("pp-narrow").innerHTML = "<span style='color:var(--muted)'>Пока нет сужений.</span>";
+    } else {
+      const last = narrowed[narrowed.length - 1];
+      document.getElementById("pp-narrow").innerHTML = `
+        <div>Всего сужений: <b>${narrowed.length}</b></div>
+        <div style="background:#0b1324; border:1px solid var(--border); border-radius:8px; padding:8px; margin-top:6px;">
+          <div><b>${last.hand}</b> · ${last.street} · ${last.board} · против ${last.villain}</div>
+          <div style="color:var(--muted);">${last.rangeLabel}</div>
+          <div>комбо: <b>${last.baseCombos} → ${last.leftCombos}</b></div>
+          <div style="color:var(--muted);">выкинуто: ${(last.removed || []).join(", ")}</div>
+        </div>`;
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => { if (cfg().binId) window.ppLoad(); });
+  if (document.readyState !== "loading" && cfg().binId) window.ppLoad();
+})();
+</script>
+<script>
+/* АВТО-ПРОГРЕСС: при открытии хаба подтягивает банкролл, руки и цели из JSONBin. */
+(function () {
+  if (document.body.dataset.autoProgress === 'off') return;
+  var cfg = null;
+  try { cfg = JSON.parse(localStorage.getItem('hub_sync_config') || '{}'); } catch (e) { cfg = null; }
+  if (!cfg || !cfg.binId || !cfg.apiKey) return;
+
+  var KEYS = ['hub_bankroll', 'hub_hands', 'hub_target_bankroll', 'hub_target_hands'];
+  var INPUTS = {
+    hub_bankroll: 'bankroll-input',
+    hub_hands: 'hands-input',
+    hub_target_bankroll: 'target-bankroll-input',
+    hub_target_hands: 'target-hands-input'
+  };
+
+  fetch('https://api.jsonbin.io/v3/b/' + cfg.binId + '/latest', {
+    headers: { 'X-Master-Key': cfg.apiKey }
+  }).then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (json) {
+      if (!json || !json.record || !json.record.data) return;
+      var d = json.record.data;
+      var changed = false;
+      KEYS.forEach(function (k) {
+        if (d[k] === undefined || d[k] === null) return;
+        var val = String(d[k]);
+        if (localStorage.getItem(k) !== val) { localStorage.setItem(k, val); changed = true; }
+        var el = document.getElementById(INPUTS[k]);
+        if (el && el.value !== val) {
+          el.value = val;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      });
+      var stamp = json.record.savedAt || '';
+      var box = document.getElementById('auto-progress-note');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'auto-progress-note';
+        box.style.cssText = 'margin-top:12px;font-size:12px;color:#8b98ad;';
+        var anchor = document.querySelector('#tab-progress .progress-block:last-child');
+        if (anchor && anchor.parentNode) anchor.parentNode.appendChild(box);
+      }
+      var when = stamp ? new Date(stamp).toLocaleString('ru-RU') : '';
+      box.textContent = '☁️ Из облака: ' + (when || 'нет отметки времени') + (changed ? '' : ' (без изменений)');
+    })
+    .catch(function () { /* молча: нет сети или ключей — работаем на локальных данных */ });
+})();
+</script>
+<script>
+/* Ошибки по улицам: данные hub_street_errors, фильтр по датам */
+(function () {
+  var STREETS = ['Флоп', 'Тёрн', 'Ривер'];
+
+  function loadData() {
+    try { return JSON.parse(localStorage.getItem('hub_street_errors') || '[]'); } catch (e) { return []; }
+  }
+
+  window.renderStreetErrors = function () {
+    var box = document.getElementById('street-errors');
+    if (!box) return;
+    var arr = loadData();
+    if (!arr.length) { box.innerHTML = '<p style="color:var(--muted);">Нет данных по улицам — загрузи облако.</p>'; return; }
+    var fromEl = document.getElementById('se-from'), toEl = document.getElementById('se-to');
+    if (!fromEl.value) fromEl.value = arr[0].d;
+    if (!toEl.value) toEl.value = arr[arr.length - 1].d;
+    var from = fromEl.value || '0000-01-01', to = toEl.value || '9999-12-31';
+    var sel = arr.filter(function (x) { return x.d >= from && x.d <= to; });
+    if (!sel.length) { box.innerHTML = '<p style="color:var(--muted);">В этом периоде сессий нет.</p>'; return; }
+
+    var tot = {};
+    STREETS.forEach(function (s) { tot[s] = { n: 0, min: 0, cs: 0 }; });
+    sel.forEach(function (x) { STREETS.forEach(function (s) { var c = x.v[s] || {}; tot[s].n += c.n || 0; tot[s].min += c.min || 0; tot[s].cs += c.cs || 0; }); });
+
+    var colors = { 'Флоп': '#38bdf8', 'Тёрн': '#f59e0b', 'Ривер': '#f87171' };
+    var html = '<table style="width:100%; border-collapse:collapse; font-size:13px;"><thead><tr style="color:var(--muted); font-size:11.5px;">' +
+      '<th style="text-align:left; padding:6px 4px;">Улица</th><th style="text-align:right;">Решений</th><th style="text-align:right;">Мин-рейзы</th><th style="text-align:right;">Чеки с сильной рукой</th><th style="text-align:right;">Доля</th></tr></thead><tbody>';
+    STREETS.forEach(function (s) {
+      var t = tot[s];
+      var pct = t.n ? (100 * t.cs / t.n).toFixed(2) + '%' : '—';
+      html += '<tr><td style="padding:6px 4px;">' + s + '</td><td style="text-align:right;">' + t.n + '</td><td style="text-align:right;">' + t.min + '</td><td style="text-align:right;">' + t.cs + '</td><td style="text-align:right; color:' + colors[s] + ';">' + pct + '</td></tr>';
+    });
+    html += '</tbody></table>';
+    html += '<p style="color:var(--muted); font-size:12px; margin-top:8px;">Сессий в периоде: ' + sel.length + '.</p>';
+    box.innerHTML = html;
+  };
+
+  document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { window.renderStreetErrors(); }, 300); });
+  document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.tab-btn')) setTimeout(function () { window.renderStreetErrors(); }, 100); });
+})();
+</script>
+</body>
+</html>
