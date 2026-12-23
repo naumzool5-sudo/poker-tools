@@ -190,7 +190,7 @@
   <div class="tabs" id="tabs-nav">
     <button class="tab-btn active" onclick="switchTab('progress', this)">📊 Прогресс</button>
     <button class="tab-btn" onclick="switchTab('journal', this)">📓 Журнал</button>
-    <button class="tab-btn" onclick="switchTab('postflop', this)">🎯 Постфлоп</button>
+    <button class="tab-btn" onclick="switchTab('postflop', this)">🎯 ТРЕНАЖЕР</button>
     <button class="tab-btn" onclick="switchTab('literature', this)">📚 Литература</button>
   </div>
 
@@ -546,16 +546,26 @@
 
   <!-- Вкладка 8: Постфлоп-тренажёр -->
   <div id="tab-postflop" class="tab-content">
-    <h2>🎯 Постфлоп-тренажёр</h2>
-    <p style="color: var(--muted); margin-bottom: 15px;">Прогресс тренировок и твои сужения диапазонов.</p>
+    <h2>🎯 Тренажёр</h2>
 
     <div class="progress-block">
+      <h3>Префлоп</h3>
+      <p style="color: var(--muted); font-size:13px; margin-bottom:10px;">Диапазоны открытия, 3-беты, защита BB. Три базы: TAG, TAG+, TAG++ и сравнение баз.</p>
       <div class="btns" style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="panel-btn btn-save" onclick="ppOpen()">▶️ Открыть тренажёр</button>
+        <button class="panel-btn btn-save" onclick="window.open('../trainer/','_blank')">▶️ Открыть префлоп-тренажёр</button>
+      </div>
+    </div>
+
+    <div class="progress-block">
+      <h3>Постфлоп</h3>
+      <p style="color: var(--muted); margin-bottom: 15px;">Прогресс тренировок и твои сужения диапазонов.</p>
+
+      <div class="btns" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <button class="panel-btn btn-save" onclick="ppOpen()">▶️ Открыть постфлоп-тренажёр</button>
         <button class="panel-btn" onclick="ppConnect()">⚙️ Bin ID тренажёра</button>
         <button class="panel-btn" onclick="ppLoad()">☁️ Обновить из облака</button>
       </div>
-      <div id="pp-status" style="color: var(--muted); font-size: 12px; margin-top: 10px;"></div>
+      <div id="pp-status" style="color: var(--muted); font-size: 12px;"></div>
     </div>
 
     <div class="progress-block">
