@@ -314,6 +314,8 @@
       <span class="score" style="white-space:nowrap;">База диапазонов:</span>
       <select id="range-base-select" style="flex:1; min-width:0; padding:6px 8px; border-radius:8px; background:#18213a; color:var(--text); border:1px solid var(--line); font-size:12px;"></select>
     </div>
+    <div id="range-browse-modes" class="range-tabs" style="margin-bottom:6px;"></div>
+    <select id="range-browse-key" style="width:100%; padding:8px 10px; border-radius:9px; background:#18213a; color:var(--text); border:1px solid var(--line); font-size:13px; margin-bottom:8px;"></select>
     <div id="range-tabs" class="range-tabs"></div>
     <div id="range-grid" class="range-grid"></div>
     <div id="range-legend" class="score" style="margin-top:8px;"></div>
@@ -1133,12 +1135,56 @@ function openRangeModal(pos, spotIdx) {
   const draw = (i) => {
     narrowState = { entry: list[i], marked: new Set(), spot: spot, pos: pos, paint: undefined };
     renderNarrowGrid();
-    document.querySelectorAll(".range-tab").forEach((b, k) => b.classList.toggle("active", k === i));
+    document.getElementById("range-tabs").querySelectorAll(".range-tab").forEach((b, k) => b.classList.toggle("active", k === i));
   };
 
   document.getElementById("range-tabs").querySelectorAll(".range-tab").forEach(b => {
     b.addEventListener("click", () => draw(Number(b.dataset.tab)));
   });
+
+  /* ---- обзор любого чарта: режим + ситуация (как в префлоп-тренажёре) ---- */
+  const bmodes = document.getElementById("range-browse-modes");
+  const bkeys = document.getElementById("range-browse-key");
+  const BROWSE_MODES = [["rfi", "RFI"], ["3bet_ip", "3-Bet IP"], ["3bet_oop", "3-Bet OOP"], ["bb", "BB Def"]];
+  function keysForMode(mode) {
+    const R = RANGES_PREFLOP;
+    if (mode === "rfi") return Object.keys(R.rfi || {});
+    if (mode === "3bet_ip") return Object.keys(R["3bet_ip"] || {});
+    if (mode === "3bet_oop") return Object.keys(R["3bet_oop"] || {});
+    return Object.keys(R.bb || {});
+  }
+  function entryForMode(mode, key) {
+    const R = RANGES_PREFLOP;
+    if (mode === "rfi") return { label: "Открытие (RFI) с " + key, kind: "rfi", three: expandRange((R.rfi || {})[key] || ""), call: new Set() };
+    if (mode === "3bet_ip") return { label: "3-бет: " + key, kind: "3bet", three: expandRange((R["3bet_ip"] || {})[key] || ""), call: new Set() };
+    if (mode === "3bet_oop") return { label: "3-бет: " + key, kind: "3bet", three: expandRange((R["3bet_oop"] || {})[key] || ""), call: new Set() };
+    const d = (R.bb || {})[key];
+    return { label: "Защита BB " + key, kind: "bb", three: expandRange((d && d["3bet"]) || ""), call: d && d.call !== "__COMPUTED__" ? expandRange(d.call || "") : new Set() };
+  }
+  let bMode = pos === "BB" ? "bb" : "rfi";
+  function fillBrowseKeys() {
+    bkeys.innerHTML = keysForMode(bMode).map(k => '<option value="' + pfEsc(k) + '">' + pfEsc(k) + '</option>').join("");
+  }
+  function browseTo() {
+    const e = entryForMode(bMode, bkeys.value);
+    document.getElementById("range-tabs").innerHTML = "";
+    narrowState = { entry: e, marked: new Set(), spot: spot, pos: pos, paint: undefined };
+    renderNarrowGrid();
+    document.getElementById("range-title").textContent = "Диапазон: " + e.label;
+  }
+  function paintBrowseModes() {
+    bmodes.innerHTML = BROWSE_MODES.map(m => '<button class="range-tab' + (m[0] === bMode ? ' active' : '') + '" data-m="' + m[0] + '">' + m[1] + '</button>').join("");
+    bmodes.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+      bMode = b.dataset.m;
+      paintBrowseModes();
+      fillBrowseKeys();
+      browseTo();
+    }));
+  }
+  fillBrowseKeys();
+  paintBrowseModes();
+  bkeys.addEventListener("change", browseTo);
+  if (bMode === "rfi" && keysForMode("rfi").indexOf(pos) >= 0) bkeys.value = pos;
 
   draw(0);
   modal.classList.add("open");
