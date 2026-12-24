@@ -1165,12 +1165,20 @@ function openRangeModal(pos, spotIdx) {
   function fillBrowseKeys() {
     bkeys.innerHTML = keysForMode(bMode).map(k => '<option value="' + pfEsc(k) + '">' + pfEsc(k) + '</option>').join("");
   }
-  function browseTo() {
+  function browseTo(save) {
     const e = entryForMode(bMode, bkeys.value);
     document.getElementById("range-tabs").innerHTML = "";
     narrowState = { entry: e, marked: new Set(), spot: spot, pos: pos, paint: undefined };
     renderNarrowGrid();
     document.getElementById("range-title").textContent = "Диапазон: " + e.label;
+    if (save !== false) {
+      state.chosenCharts = state.chosenCharts || {};
+      state.chosenCharts[spot.id + "|" + pos] = { mode: bMode, key: bkeys.value, label: e.label, at: new Date().toISOString() };
+      saveState();
+      cloudPush();
+      const info = document.getElementById("narrow-info");
+      if (info) info.textContent = "Мой выбор сохранён для этого спота: " + e.label;
+    }
   }
   function paintBrowseModes() {
     bmodes.innerHTML = BROWSE_MODES.map(m => '<button class="range-tab' + (m[0] === bMode ? ' active' : '') + '" data-m="' + m[0] + '">' + m[1] + '</button>').join("");
@@ -1184,9 +1192,17 @@ function openRangeModal(pos, spotIdx) {
   fillBrowseKeys();
   paintBrowseModes();
   bkeys.addEventListener("change", browseTo);
-  if (bMode === "rfi" && keysForMode("rfi").indexOf(pos) >= 0) bkeys.value = pos;
-
-  draw(0);
+  const ccSaved = (state.chosenCharts || {})[spot.id + "|" + pos];
+  if (ccSaved && keysForMode(ccSaved.mode).indexOf(ccSaved.key) >= 0) {
+    bMode = ccSaved.mode;
+    paintBrowseModes();
+    fillBrowseKeys();
+    bkeys.value = ccSaved.key;
+    browseTo(false);
+  } else {
+    if (bMode === "rfi" && keysForMode("rfi").indexOf(pos) >= 0) bkeys.value = pos;
+    draw(0);
+  }
   modal.classList.add("open");
 }
 
@@ -1197,7 +1213,7 @@ function openRangeModal(pos, spotIdx) {
 const STATE_KEY = "pp_state";
 const SYNC_KEY = "pp_sync_config";
 
-let state = { answered: [], stats: { answered: 0, goal: 0, plan: 0 }, answers: [], narrowed: [], savedAt: 0, note: "" };
+let state = { answered: [], stats: { answered: 0, goal: 0, plan: 0 }, answers: [], narrowed: [], chosenCharts: {}, savedAt: 0, note: "" };
 try {
   const raw = JSON.parse(localStorage.getItem(STATE_KEY) || "{}");
   if (raw && typeof raw === "object") state = Object.assign(state, raw);
@@ -1205,6 +1221,7 @@ try {
   if (!state.stats) state.stats = { answered: 0, goal: 0, plan: 0 };
   if (!Array.isArray(state.answers)) state.answers = [];
   if (!Array.isArray(state.narrowed)) state.narrowed = [];
+  if (!state.chosenCharts || typeof state.chosenCharts !== "object") state.chosenCharts = {};
 } catch (e) {}
 
 function saveState() {
@@ -2075,6 +2092,22 @@ function hisRangeForSpot(spot) {
     n.hand === spot.id && (!villain || n.villain === villain) && (n.kept || []).length
   ).pop();
   if (saved) return { hands: saved.kept, combos: saved.leftCombos, note: "по этой линии" };
+
+  /* мой выбор чарта (из окна «Диапазон», режим + ситуация) — важнее автобазы */
+  const cc = (state.chosenCharts || {})[spot.id + "|" + villain];
+  if (cc) {
+    const R = RANGES_PREFLOP;
+    let txt = "";
+    if (cc.mode === "rfi") txt = (R.rfi || {})[cc.key] || "";
+    else if (cc.mode === "3bet_ip") txt = (R["3bet_ip"] || {})[cc.key] || "";
+    else if (cc.mode === "3bet_oop") txt = (R["3bet_oop"] || {})[cc.key] || "";
+    else { const d0 = (R.bb || {})[cc.key] || {}; txt = (d0["3bet"] || "") + ((d0.call && d0.call !== "__COMPUTED__") ? ", " + d0.call : ""); }
+    const hs = Array.from(expandRange(txt));
+    if (hs.length) {
+      const dead0 = boardDead(spot.board || "");
+      return { hands: hs, combos: hs.reduce(function (a, h) { return a + handCombos(h, dead0); }, 0), note: "мой выбор: " + (cc.label || cc.key) };
+    }
+  }
 
   /* baseRange: если сужать нечего — берём базовый диапазон линии */
   const base = baseRangeForSpot(spot, villain);
