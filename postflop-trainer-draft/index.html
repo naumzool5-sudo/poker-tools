@@ -1081,8 +1081,17 @@ function openRangeModal(pos, spotIdx) {
         if (pfApplyBase(bsel.value)) { pfRenderSelect(); openRangeModal(pos, spotIdx); }
       };
     } else {
-      bsel.innerHTML = '<option value="">— нет данных (обнови базы) —</option>';
       bsel.disabled = true;
+      if (syncCfg() && syncCfg().apiKey) {
+        bsel.innerHTML = '<option value="">загружаю базы…</option>';
+        pfLoadBases(true).then(function (ok) {
+          if (ok) { openRangeModal(pos, spotIdx); return; }
+          var s2 = document.getElementById("range-base-select");
+          if (s2) s2.innerHTML = '<option value="">не удалось загрузить — нажми «Обновить базы»</option>';
+        });
+      } else {
+        bsel.innerHTML = '<option value="">— нет данных (обнови базы) —</option>';
+      }
     }
   }
 
@@ -2508,26 +2517,28 @@ function pfEsc(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-async function pfLoadBases() {
+async function pfLoadBases(quiet) {
   const st = document.getElementById("pfbase-status");
   const cfg = syncCfg();
   if (!cfg || !cfg.apiKey) {
     if (st) st.textContent = "Сначала подключи синхронизацию (нужен X-Master-Key).";
-    return;
+    return false;
   }
   if (st) st.textContent = "Загружаю базы…";
   try {
     const res = await fetch("https://api.jsonbin.io/v3/b/" + PREFLOP_BIN + "/latest", { headers: { "X-Master-Key": cfg.apiKey } });
-    if (!res.ok) { if (st) st.textContent = "JSONBin: ошибка " + res.status; return; }
+    if (!res.ok) { if (st) st.textContent = "JSONBin: ошибка " + res.status; return false; }
     const json = await res.json();
     const rec = json.record || {};
-    if (!rec.profiles) { if (st) st.textContent = "В префлоп-тренажёре нет профилей"; return; }
+    if (!rec.profiles) { if (st) st.textContent = "В префлоп-тренажёре нет профилей"; return false; }
     localStorage.setItem("pfPreflopProfiles", JSON.stringify({ profiles: rec.profiles, active: rec.activeProfileName || Object.keys(rec.profiles)[0] }));
     pfRenderSelect();
     const cur = localStorage.getItem("pfPreflopBase") || rec.activeProfileName || Object.keys(rec.profiles)[0];
-    if (pfApplyBase(cur)) { if (st) st.textContent = "База: " + cur; bootQuiz(); }
+    if (pfApplyBase(cur)) { if (st) st.textContent = "База: " + cur; if (!quiet) bootQuiz(); return true; }
+    return false;
   } catch (e) {
     if (st) st.textContent = "Ошибка: " + (e && e.message ? e.message : e);
+    return false;
   }
 }
 
@@ -2542,7 +2553,7 @@ async function pfLoadBases() {
     }
   });
   const btn = document.getElementById("pf-base-reload");
-  if (btn) btn.addEventListener("click", pfLoadBases);
+  if (btn) btn.addEventListener("click", () => pfLoadBases());
   if (pfData()) {
     const cur = localStorage.getItem("pfPreflopBase") || pfData().active;
     pfApplyBase(cur);
