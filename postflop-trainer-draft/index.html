@@ -1082,16 +1082,14 @@ function openRangeModal(pos, spotIdx) {
       };
     } else {
       bsel.disabled = true;
-      if (syncCfg() && syncCfg().apiKey) {
-        bsel.innerHTML = '<option value="">загружаю базы…</option>';
-        pfLoadBases(true).then(function (ok) {
-          if (ok) { openRangeModal(pos, spotIdx); return; }
-          var s2 = document.getElementById("range-base-select");
-          if (s2) s2.innerHTML = '<option value="">не удалось загрузить — нажми «Обновить базы»</option>';
-        });
-      } else {
-        bsel.innerHTML = '<option value="">нет ключа синхронизации — открой страницу по github-ссылке</option>';
-      }
+      bsel.innerHTML = '<option value="">загружаю базы…</option>';
+      var afterLoad = function (ok) {
+        if (ok) { openRangeModal(pos, spotIdx); return; }
+        var s2 = document.getElementById("range-base-select");
+        if (s2) s2.innerHTML = '<option value="">не удалось загрузить базы</option>';
+      };
+      if (syncCfg() && syncCfg().apiKey) pfLoadBases(true).then(afterLoad);
+      else pfLoadSnapshot().then(afterLoad);
     }
   }
 
@@ -2542,6 +2540,19 @@ async function pfLoadBases(quiet) {
   }
 }
 
+async function pfLoadSnapshot() {
+  try {
+    const res = await fetch("profiles.json", { cache: "no-store" });
+    if (!res.ok) return false;
+    const j = await res.json();
+    if (!j.profiles) return false;
+    localStorage.setItem("pfPreflopProfiles", JSON.stringify({ profiles: j.profiles, active: j.active || Object.keys(j.profiles)[0] }));
+    pfRenderSelect();
+    const cur = localStorage.getItem("pfPreflopBase") || j.active || Object.keys(j.profiles)[0];
+    return pfApplyBase(cur);
+  } catch (e) { return false; }
+}
+
 (function pfInit() {
   pfRenderSelect();
   const sel = document.getElementById("pf-base-select");
@@ -2557,8 +2568,10 @@ async function pfLoadBases(quiet) {
   if (pfData()) {
     const cur = localStorage.getItem("pfPreflopBase") || pfData().active;
     pfApplyBase(cur);
-  } else if (syncCfg()) {
+  } else if (syncCfg() && syncCfg().apiKey) {
     pfLoadBases();
+  } else {
+    pfLoadSnapshot();
   }
 })();
 
