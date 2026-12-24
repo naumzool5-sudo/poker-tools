@@ -193,7 +193,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.13-4 · фикс загрузки баз</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.14 · что меня бьёт, выбор базы и чартов</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -310,6 +310,13 @@
       <h3 id="range-title" style="margin:0; font-size:15px;">Диапазон</h3>
       <button class="plain" id="range-close" style="padding:6px 12px;">Закрыть</button>
     </div>
+    <div style="display:flex; align-items:center; gap:6px; margin-bottom:8px;">
+      <span class="score" style="white-space:nowrap;">База диапазонов:</span>
+      <select id="range-base-select" style="flex:1; min-width:0; padding:6px 8px; border-radius:8px; background:#18213a; color:var(--text); border:1px solid var(--line); font-size:12px;"></select>
+    </div>
+    <div id="range-browse-modes" class="range-tabs" style="margin-bottom:6px;"></div>
+    <select id="range-browse-key" style="width:100%; padding:8px 10px; border-radius:9px; background:#18213a; color:var(--text); border:1px solid var(--line); font-size:13px; margin-bottom:6px;"></select>
+    <button class="plain" id="chosen-reset" style="width:100%; font-size:12px; padding:5px 10px; margin-bottom:8px;">↩ Вернуть авто (диапазон из базы)</button>
     <div id="range-tabs" class="range-tabs"></div>
     <div id="range-grid" class="range-grid"></div>
     <div id="range-legend" class="score" style="margin-top:8px;"></div>
@@ -332,7 +339,18 @@
   </div>
 </div>
 
-
+<div class="range-modal" id="beat-modal">
+  <div class="range-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+      <h3 style="margin:0; font-size:15px;">🗺 Что меня бьёт</h3>
+      <button class="plain" id="beat-close" style="padding:6px 12px;">Закрыть</button>
+    </div>
+    <div id="beat-info" class="score" style="margin-bottom:8px;"></div>
+    <div id="beat-grid" class="range-grid"></div>
+    <div id="beat-legend" class="score" style="margin-top:8px;"></div>
+    <div id="beat-list" class="score" style="margin-top:8px;"></div>
+  </div>
+</div>
 
 <script>
 /*CORE-BEGIN*/
@@ -1052,6 +1070,32 @@ function renderNarrowGrid() {
 
 function openRangeModal(pos, spotIdx) {
   const spot0 = SPOTS[spotIdx] || {};
+
+  /* база диапазонов: показываем и даём переключить прямо здесь */
+  const bsel = document.getElementById("range-base-select");
+  if (bsel) {
+    const pd = pfData();
+    if (pd && pd.profiles) {
+      const curBase = localStorage.getItem("pfPreflopBase") || pd.active || Object.keys(pd.profiles)[0];
+      bsel.innerHTML = Object.keys(pd.profiles).map(n => '<option value="' + pfEsc(n) + '">' + pfEsc(n) + '</option>').join("");
+      bsel.value = curBase;
+      bsel.disabled = false;
+      bsel.onchange = function () {
+        if (pfApplyBase(bsel.value)) { pfRenderSelect(); openRangeModal(pos, spotIdx); }
+      };
+    } else {
+      bsel.disabled = true;
+      bsel.innerHTML = '<option value="">загружаю базы…</option>';
+      var afterLoad = function (ok) {
+        if (ok) { openRangeModal(pos, spotIdx); return; }
+        var s2 = document.getElementById("range-base-select");
+        if (s2) s2.innerHTML = '<option value="">не удалось загрузить базы</option>';
+      };
+      if (syncCfg() && syncCfg().apiKey) pfLoadBases(true).then(afterLoad);
+      else pfLoadSnapshot().then(afterLoad);
+    }
+  }
+
   const list = rangesForPosition(pos);
 
   /* lineBaseTab: для колла и лимпа первым табом — диапазон этой линии */
@@ -1092,14 +1136,84 @@ function openRangeModal(pos, spotIdx) {
   const draw = (i) => {
     narrowState = { entry: list[i], marked: new Set(), spot: spot, pos: pos, paint: undefined };
     renderNarrowGrid();
-    document.querySelectorAll(".range-tab").forEach((b, k) => b.classList.toggle("active", k === i));
+    document.getElementById("range-tabs").querySelectorAll(".range-tab").forEach((b, k) => b.classList.toggle("active", k === i));
   };
 
   document.getElementById("range-tabs").querySelectorAll(".range-tab").forEach(b => {
     b.addEventListener("click", () => draw(Number(b.dataset.tab)));
   });
 
-  draw(0);
+  /* ---- обзор любого чарта: режим + ситуация (как в префлоп-тренажёре) ---- */
+  const bmodes = document.getElementById("range-browse-modes");
+  const bkeys = document.getElementById("range-browse-key");
+  const BROWSE_MODES = [["rfi", "RFI"], ["3bet_ip", "3-Bet IP"], ["3bet_oop", "3-Bet OOP"], ["bb", "BB Def"]];
+  function keysForMode(mode) {
+    const R = RANGES_PREFLOP;
+    if (mode === "rfi") return Object.keys(R.rfi || {});
+    if (mode === "3bet_ip") return Object.keys(R["3bet_ip"] || {});
+    if (mode === "3bet_oop") return Object.keys(R["3bet_oop"] || {});
+    return Object.keys(R.bb || {});
+  }
+  function entryForMode(mode, key) {
+    const R = RANGES_PREFLOP;
+    if (mode === "rfi") return { label: "Открытие (RFI) с " + key, kind: "rfi", three: expandRange((R.rfi || {})[key] || ""), call: new Set() };
+    if (mode === "3bet_ip") return { label: "3-бет: " + key, kind: "3bet", three: expandRange((R["3bet_ip"] || {})[key] || ""), call: new Set() };
+    if (mode === "3bet_oop") return { label: "3-бет: " + key, kind: "3bet", three: expandRange((R["3bet_oop"] || {})[key] || ""), call: new Set() };
+    const d = (R.bb || {})[key];
+    return { label: "Защита BB " + key, kind: "bb", three: expandRange((d && d["3bet"]) || ""), call: d && d.call !== "__COMPUTED__" ? expandRange(d.call || "") : new Set() };
+  }
+  let bMode = pos === "BB" ? "bb" : "rfi";
+  function fillBrowseKeys() {
+    bkeys.innerHTML = keysForMode(bMode).map(k => '<option value="' + pfEsc(k) + '">' + pfEsc(k) + '</option>').join("");
+  }
+  function browseTo(save) {
+    const e = entryForMode(bMode, bkeys.value);
+    document.getElementById("range-tabs").innerHTML = "";
+    narrowState = { entry: e, marked: new Set(), spot: spot, pos: pos, paint: undefined };
+    renderNarrowGrid();
+    document.getElementById("range-title").textContent = "Диапазон: " + e.label;
+    if (save !== false) {
+      state.chosenCharts = state.chosenCharts || {};
+      state.chosenCharts[spot.id + "|" + pos] = { mode: bMode, key: bkeys.value, label: e.label, at: new Date().toISOString() };
+      saveState();
+      cloudPush();
+      const info = document.getElementById("narrow-info");
+      if (info) info.textContent = "Мой выбор сохранён для этого спота: " + e.label;
+    }
+  }
+  function paintBrowseModes() {
+    bmodes.innerHTML = BROWSE_MODES.map(m => '<button class="range-tab' + (m[0] === bMode ? ' active' : '') + '" data-m="' + m[0] + '">' + m[1] + '</button>').join("");
+    bmodes.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+      bMode = b.dataset.m;
+      paintBrowseModes();
+      fillBrowseKeys();
+      browseTo();
+    }));
+  }
+  fillBrowseKeys();
+  paintBrowseModes();
+  bkeys.addEventListener("change", browseTo);
+  const chosenReset = document.getElementById("chosen-reset");
+  if (chosenReset) chosenReset.onclick = function () {
+    if (state.chosenCharts) delete state.chosenCharts[spot.id + "|" + pos];
+    state.narrowed = (state.narrowed || []).filter(function (n) { return !(n.hand === spot.id && n.villain === pos); });
+    saveState();
+    cloudPush();
+    openRangeModal(pos, spotIdx);
+    const info = document.getElementById("narrow-info");
+    if (info) info.textContent = "Возвращён диапазон из базы — мой выбор и сужение убраны.";
+  };
+  const ccSaved = (state.chosenCharts || {})[spot.id + "|" + pos];
+  if (ccSaved && keysForMode(ccSaved.mode).indexOf(ccSaved.key) >= 0) {
+    bMode = ccSaved.mode;
+    paintBrowseModes();
+    fillBrowseKeys();
+    bkeys.value = ccSaved.key;
+    browseTo(false);
+  } else {
+    if (bMode === "rfi" && keysForMode("rfi").indexOf(pos) >= 0) bkeys.value = pos;
+    draw(0);
+  }
   modal.classList.add("open");
 }
 
@@ -1110,7 +1224,7 @@ function openRangeModal(pos, spotIdx) {
 const STATE_KEY = "pp_state";
 const SYNC_KEY = "pp_sync_config";
 
-let state = { answered: [], stats: { answered: 0, goal: 0, plan: 0 }, answers: [], narrowed: [], savedAt: 0, note: "" };
+let state = { answered: [], stats: { answered: 0, goal: 0, plan: 0 }, answers: [], narrowed: [], chosenCharts: {}, savedAt: 0, note: "" };
 try {
   const raw = JSON.parse(localStorage.getItem(STATE_KEY) || "{}");
   if (raw && typeof raw === "object") state = Object.assign(state, raw);
@@ -1118,6 +1232,7 @@ try {
   if (!state.stats) state.stats = { answered: 0, goal: 0, plan: 0 };
   if (!Array.isArray(state.answers)) state.answers = [];
   if (!Array.isArray(state.narrowed)) state.narrowed = [];
+  if (!state.chosenCharts || typeof state.chosenCharts !== "object") state.chosenCharts = {};
 } catch (e) {}
 
 function saveState() {
@@ -1299,6 +1414,7 @@ function render() {
 
       <label>Объяснение своими словами</label>
       <textarea id="expl" rows="2" placeholder="почему так"></textarea>
+      <button class="plain" id="beat-btn" type="button" style="margin-top:6px;">🗺 Сетка: что меня бьёт</button>
 
       <div class="btns">
         <button class="primary" id="check">Проверить</button>
@@ -1316,6 +1432,8 @@ function render() {
   }
   renderGoalBlock();
   renderPlanBlock();
+  const beatBtn = document.getElementById("beat-btn");
+  if (beatBtn) beatBtn.addEventListener("click", openBeatGrid);
 
   applySpotVisibility(null);
 
@@ -1986,6 +2104,22 @@ function hisRangeForSpot(spot) {
   ).pop();
   if (saved) return { hands: saved.kept, combos: saved.leftCombos, note: "по этой линии" };
 
+  /* мой выбор чарта (из окна «Диапазон», режим + ситуация) — важнее автобазы */
+  const cc = (state.chosenCharts || {})[spot.id + "|" + villain];
+  if (cc) {
+    const R = RANGES_PREFLOP;
+    let txt = "";
+    if (cc.mode === "rfi") txt = (R.rfi || {})[cc.key] || "";
+    else if (cc.mode === "3bet_ip") txt = (R["3bet_ip"] || {})[cc.key] || "";
+    else if (cc.mode === "3bet_oop") txt = (R["3bet_oop"] || {})[cc.key] || "";
+    else { const d0 = (R.bb || {})[cc.key] || {}; txt = (d0["3bet"] || "") + ((d0.call && d0.call !== "__COMPUTED__") ? ", " + d0.call : ""); }
+    const hs = Array.from(expandRange(txt));
+    if (hs.length) {
+      const dead0 = boardDead(spot.board || "");
+      return { hands: hs, combos: hs.reduce(function (a, h) { return a + handCombos(h, dead0); }, 0), note: "мой выбор: " + (cc.label || cc.key) };
+    }
+  }
+
   /* baseRange: если сужать нечего — берём базовый диапазон линии */
   const base = baseRangeForSpot(spot, villain);
   if (base && base.length) {
@@ -2471,27 +2605,42 @@ function pfEsc(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-async function pfLoadBases() {
+async function pfLoadBases(quiet) {
   const st = document.getElementById("pfbase-status");
   const cfg = syncCfg();
   if (!cfg || !cfg.apiKey) {
     if (st) st.textContent = "Сначала подключи синхронизацию (нужен X-Master-Key).";
-    return;
+    return false;
   }
   if (st) st.textContent = "Загружаю базы…";
   try {
     const res = await fetch("https://api.jsonbin.io/v3/b/" + PREFLOP_BIN + "/latest", { headers: { "X-Master-Key": cfg.apiKey } });
-    if (!res.ok) { if (st) st.textContent = "JSONBin: ошибка " + res.status; return; }
+    if (!res.ok) { if (st) st.textContent = "JSONBin: ошибка " + res.status; return false; }
     const json = await res.json();
     const rec = json.record || {};
-    if (!rec.profiles) { if (st) st.textContent = "В префлоп-тренажёре нет профилей"; return; }
+    if (!rec.profiles) { if (st) st.textContent = "В префлоп-тренажёре нет профилей"; return false; }
     localStorage.setItem("pfPreflopProfiles", JSON.stringify({ profiles: rec.profiles, active: rec.activeProfileName || Object.keys(rec.profiles)[0] }));
     pfRenderSelect();
     const cur = localStorage.getItem("pfPreflopBase") || rec.activeProfileName || Object.keys(rec.profiles)[0];
-    if (pfApplyBase(cur)) { if (st) st.textContent = "База: " + cur; bootQuiz(); }
+    if (pfApplyBase(cur)) { if (st) st.textContent = "База: " + cur; if (!quiet) bootQuiz(); return true; }
+    return false;
   } catch (e) {
     if (st) st.textContent = "Ошибка: " + (e && e.message ? e.message : e);
+    return false;
   }
+}
+
+async function pfLoadSnapshot() {
+  try {
+    const res = await fetch("profiles.json", { cache: "no-store" });
+    if (!res.ok) return false;
+    const j = await res.json();
+    if (!j.profiles) return false;
+    localStorage.setItem("pfPreflopProfiles", JSON.stringify({ profiles: j.profiles, active: j.active || Object.keys(j.profiles)[0] }));
+    pfRenderSelect();
+    const cur = localStorage.getItem("pfPreflopBase") || j.active || Object.keys(j.profiles)[0];
+    return pfApplyBase(cur);
+  } catch (e) { return false; }
 }
 
 (function pfInit() {
@@ -2505,13 +2654,154 @@ async function pfLoadBases() {
     }
   });
   const btn = document.getElementById("pf-base-reload");
-  if (btn) btn.addEventListener("click", pfLoadBases);
+  if (btn) btn.addEventListener("click", () => pfLoadBases());
   if (pfData()) {
     const cur = localStorage.getItem("pfPreflopBase") || pfData().active;
     pfApplyBase(cur);
-  } else if (syncCfg()) {
+  } else if (syncCfg() && syncCfg().apiKey) {
     pfLoadBases();
+  } else {
+    pfLoadSnapshot();
   }
+})();
+
+/* ================== ЧЕРНОВИК: «что меня бьёт» ================== */
+function bRankOf(ch) {
+  if (ch === "A") return 14;
+  if (ch === "K") return 13;
+  if (ch === "Q") return 12;
+  if (ch === "J") return 11;
+  if (ch === "T") return 10;
+  return Number(ch);
+}
+function bCmp(a, b) {
+  for (var i = 0; i < Math.max(a.length, b.length); i++) {
+    var x = a[i] || 0, y = b[i] || 0;
+    if (x !== y) return x - y;
+  }
+  return 0;
+}
+function bEval5(cards) {
+  var rs = cards.map(function (c) { return bRankOf(c[0]); }).sort(function (a, b) { return b - a; });
+  var flush = cards.every(function (c) { return c[1] === cards[0][1]; });
+  var cnt = {};
+  rs.forEach(function (r) { cnt[r] = (cnt[r] || 0) + 1; });
+  var groups = Object.keys(cnt).map(Number).sort(function (a, b) { return cnt[b] - cnt[a] || b - a; });
+  var counts = groups.map(function (r) { return cnt[r]; });
+  var uniq = groups.slice(0);
+  var straight = 0;
+  if (uniq.length === 5) {
+    if (uniq[0] - uniq[4] === 4) straight = uniq[0];
+    else if (uniq[0] === 14 && uniq[1] === 5 && uniq[2] === 4 && uniq[3] === 3 && uniq[4] === 2) straight = 5;
+  }
+  if (straight && flush) return [8, straight];
+  if (counts[0] === 4) return [7, groups[0], groups[1] || 0];
+  if (counts[0] === 3 && counts[1] === 2) return [6, groups[0], groups[1]];
+  if (flush) return [5].concat(rs);
+  if (straight) return [4, straight];
+  if (counts[0] === 3) return [3, groups[0], groups[1] || 0, groups[2] || 0];
+  if (counts[0] === 2 && counts[1] === 2) return [2, groups[0], groups[1], groups[2] || 0];
+  if (counts[0] === 2) return [1, groups[0], groups[1] || 0, groups[2] || 0, groups[3] || 0];
+  return [0].concat(rs);
+}
+function bBest(cards) {
+  var n = cards.length;
+  if (n < 5) return [0];
+  var best = null;
+  for (var mask = 0; mask < (1 << n); mask++) {
+    var pc = 0, m = mask;
+    while (m) { pc += m & 1; m >>= 1; }
+    if (pc !== 5) continue;
+    var sub = [];
+    for (var i = 0; i < n; i++) if (mask & (1 << i)) sub.push(cards[i]);
+    var sc = bEval5(sub);
+    if (!best || bCmp(sc, best) > 0) best = sc;
+  }
+  return best;
+}
+var BSUITS = ["s", "h", "d", "c"];
+function bCombos(hand) {
+  var r1 = hand[0], r2 = hand[1] || hand[0], out = [], i, j, k;
+  if (hand.length === 2) {
+    for (i = 0; i < 4; i++) for (j = i + 1; j < 4; j++) out.push([r1 + BSUITS[i], r1 + BSUITS[j]]);
+    return out;
+  }
+  if (hand[2] === "s") {
+    for (k = 0; k < 4; k++) out.push([r1 + BSUITS[k], r2 + BSUITS[k]]);
+    return out;
+  }
+  for (i = 0; i < 4; i++) for (j = 0; j < 4; j++) if (i !== j) out.push([r1 + BSUITS[i], r2 + BSUITS[j]]);
+  return out;
+}
+var BCAT = ["старшая карта", "пара", "две пары", "сет", "стрит", "флеш", "фулл-хаус", "каре", "стрит-флеш"];
+/* запасной диапазон: герой открылся (rfi), а коллировал BB — берём защиту BB против позиции героя */
+function beatFallbackRange(spot) {
+  var heroPos = spot.position === "EP" ? "UTG" : spot.position;
+  var v = ((spot.villains && spot.villains[0]) || "").replace("EP", "UTG");
+  if (v !== "BB") return null;
+  var d = (RANGES_PREFLOP.bb || {})["vs " + heroPos];
+  if (!d) return null;
+  var txt = (d.call || "") + (d["3bet"] ? ", " + d["3bet"] : "");
+  var hands = Array.from(expandRange(txt));
+  if (!hands.length) return null;
+  return { hands: hands, note: "защита BB против " + heroPos };
+}
+
+function beatGridData(spot) {
+  var hole = (spot.hole || "").split(" ").filter(Boolean);
+  var board = (spot.board || "").split(" ").filter(Boolean);
+  var dead = {};
+  hole.concat(board).forEach(function (c) { dead[c] = 1; });
+  var hero = bBest(hole.concat(board));
+  var r = (typeof hisRangeForSpot === "function" ? hisRangeForSpot(spot) : null) || { hands: [] };
+  if (!r.hands || !r.hands.length) r = beatFallbackRange(spot) || r;
+  var hands = r.hands || [];
+  var cells = {}, total = 0, beat = 0, beatHands = [];
+  hands.forEach(function (h) {
+    var cs = bCombos(h), tot = 0, bt = 0;
+    cs.forEach(function (c) {
+      if (dead[c[0]] || dead[c[1]]) return;
+      tot++; total++;
+      if (bCmp(bBest(c.concat(board)), hero) > 0) { bt++; beat++; }
+    });
+    if (tot) cells[h] = { tot: tot, bt: bt };
+    if (bt) beatHands.push({ h: h, bt: bt });
+  });
+  beatHands.sort(function (a, b) { return b.bt - a.bt; });
+  return { hero: hero, cells: cells, total: total, beat: beat, beatHands: beatHands, note: r.note || "" };
+}
+function openBeatGrid() {
+  var s = SPOTS[idx];
+  if (!s) return;
+  var d = beatGridData(s);
+  var pd = (typeof pfData === "function" ? pfData() : null);
+  var bname = localStorage.getItem("pfPreflopBase") || (pd && pd.active) || "—";
+  document.getElementById("beat-info").innerHTML =
+    "База: <b>" + pfEsc(bname) + "</b>. Твоя рука: <b>" + (BCAT[d.hero[0]] || "") + "</b>. В его диапазоне после мёртвых карт: <b>" + d.total +
+    "</b> комбо, из них бьют тебя <b>" + d.beat + "</b>.";
+  var grid = document.getElementById("beat-grid"), html = "";
+  for (var i = 0; i < 13; i++) for (var j = 0; j < 13; j++) {
+    var h = (typeof goalCellHand === "function") ? goalCellHand(i, j) : "";
+    var c = d.cells[h];
+    var bg = "#18213a", col = "#475569";
+    if (c) { bg = "#475569"; col = "#e2e8f0"; }
+    if (c && c.bt > 0) { bg = "#dc2626"; col = "#fff"; }
+    html += '<div class="pc" title="' + h + ': ' + (c ? c.tot + " комбо, бьют: " + c.bt : "вне диапазона") +
+      '" style="background:' + bg + ';color:' + col + ';">' + h + "</div>";
+  }
+  grid.innerHTML = html;
+  document.getElementById("beat-legend").innerHTML =
+    '<span style="color:#dc2626;">красный</span> — бьют твою руку · <span style="color:#94a3b8;">серый</span> — в его диапазоне, но не бьют · тёмный — вне диапазона.<br>' +
+    (d.note ? "Диапазон: " + d.note + ". " : "") + "Оценка только по готовым рукам на текущем борде; дро не учитываются.";
+  var list = d.beatHands.slice(0, 12).map(function (x) { return x.h + " (" + x.bt + ")"; }).join(", ");
+  document.getElementById("beat-list").innerHTML = d.beat ? "Бьют: " + list + (d.beatHands.length > 12 ? " …" : "") : "Ни одна рука из его диапазона сейчас не бьёт тебя.";
+  document.getElementById("beat-modal").classList.add("open");
+}
+(function () {
+  var close = document.getElementById("beat-close");
+  if (close) close.addEventListener("click", function () { document.getElementById("beat-modal").classList.remove("open"); });
+  var modal = document.getElementById("beat-modal");
+  if (modal) modal.addEventListener("click", function (e) { if (e.target === modal) modal.classList.remove("open"); });
 })();
 </script>
 </body>
