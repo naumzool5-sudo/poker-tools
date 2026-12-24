@@ -310,6 +310,10 @@
       <h3 id="range-title" style="margin:0; font-size:15px;">Диапазон</h3>
       <button class="plain" id="range-close" style="padding:6px 12px;">Закрыть</button>
     </div>
+    <div style="display:flex; align-items:center; gap:6px; margin-bottom:8px;">
+      <span class="score" style="white-space:nowrap;">База диапазонов:</span>
+      <select id="range-base-select" style="flex:1; min-width:0; padding:6px 8px; border-radius:8px; background:#18213a; color:var(--text); border:1px solid var(--line); font-size:12px;"></select>
+    </div>
     <div id="range-tabs" class="range-tabs"></div>
     <div id="range-grid" class="range-grid"></div>
     <div id="range-legend" class="score" style="margin-top:8px;"></div>
@@ -1063,6 +1067,25 @@ function renderNarrowGrid() {
 
 function openRangeModal(pos, spotIdx) {
   const spot0 = SPOTS[spotIdx] || {};
+
+  /* база диапазонов: показываем и даём переключить прямо здесь */
+  const bsel = document.getElementById("range-base-select");
+  if (bsel) {
+    const pd = pfData();
+    if (pd && pd.profiles) {
+      const curBase = localStorage.getItem("pfPreflopBase") || pd.active || Object.keys(pd.profiles)[0];
+      bsel.innerHTML = Object.keys(pd.profiles).map(n => '<option value="' + pfEsc(n) + '">' + pfEsc(n) + '</option>').join("");
+      bsel.value = curBase;
+      bsel.disabled = false;
+      bsel.onchange = function () {
+        if (pfApplyBase(bsel.value)) { pfRenderSelect(); openRangeModal(pos, spotIdx); }
+      };
+    } else {
+      bsel.innerHTML = '<option value="">— нет данных (обнови базы) —</option>';
+      bsel.disabled = true;
+    }
+  }
+
   const list = rangesForPosition(pos);
 
   /* lineBaseTab: для колла и лимпа первым табом — диапазон этой линии */
@@ -2637,8 +2660,10 @@ function openBeatGrid() {
   var s = SPOTS[idx];
   if (!s) return;
   var d = beatGridData(s);
+  var pd = (typeof pfData === "function" ? pfData() : null);
+  var bname = localStorage.getItem("pfPreflopBase") || (pd && pd.active) || "—";
   document.getElementById("beat-info").innerHTML =
-    "Твоя рука: <b>" + (BCAT[d.hero[0]] || "") + "</b>. В его диапазоне после мёртвых карт: <b>" + d.total +
+    "База: <b>" + pfEsc(bname) + "</b>. Твоя рука: <b>" + (BCAT[d.hero[0]] || "") + "</b>. В его диапазоне после мёртвых карт: <b>" + d.total +
     "</b> комбо, из них бьют тебя <b>" + d.beat + "</b>.";
   var grid = document.getElementById("beat-grid"), html = "";
   for (var i = 0; i < 13; i++) for (var j = 0; j < 13; j++) {
