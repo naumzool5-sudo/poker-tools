@@ -1,0 +1,2669 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b2440">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Постфлоп-тренажёр</title>
+<style>
+  :root { --bg:#1b2440; --panel:#232e4d; --line:#33405f; --text:#e8edf7; --muted:#93a0bd;
+          --accent:#3b82f6; --good:#10b981; --bad:#ef4444; --warn:#f59e0b; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { overscroll-behavior-y: contain; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:15px/1.55 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+         padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  .wrap { max-width:780px; margin:0 auto; padding:14px 14px calc(90px + env(safe-area-inset-bottom)); }
+  header { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  h1 { font-size:18px; margin:0; flex:1; }
+  .sub { color:var(--muted); font-size:12px; margin-bottom:12px; }
+  .chip { font-size:11px; padding:4px 9px; border-radius:999px; border:1px solid var(--line); color:var(--muted); white-space:nowrap; }
+  .chip.on { color:var(--good); border-color:#065f46; }
+  .chip.off { color:var(--warn); border-color:#78350f; }
+  button { font-family:inherit; }
+
+  .table-wrap { position:relative; width:100%; aspect-ratio: 675/470; margin-bottom:12px; }
+  .felt { position:absolute; left:9%; top:12%; width:82%; height:76%;
+          background: radial-gradient(ellipse at center, #1a5c34 0%, #12401f 70%, #0d3319 100%);
+          border:6px solid #2c3a56; border-radius:50%; box-shadow: inset 0 0 40px rgba(0,0,0,.55); }
+  .seat { position:absolute; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .badge { min-width:42px; padding:4px 8px; border-radius:999px; border:1px solid var(--line);
+           background:#1d2740; color:#c9d4ea; font-size:11px; font-weight:700; text-align:center; }
+  .badge.hero { background:#1d4ed8; border-color:#3b82f6; color:#fff; }
+  .badge.villain { background:#7f1d1d; border-color:#ef4444; color:#fecaca; }
+  .dealer { position:absolute; width:17px; height:17px; border-radius:50%; background:#e5e7eb; color:#111;
+            font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+
+  .cards { display:flex; gap:5px; justify-content:center; margin-top:2px; }
+  .card { width:40px; height:56px; border-radius:7px; background:#f8fafc; color:#0f172a;
+          display:flex; flex-direction:column; align-items:center; justify-content:center;
+          font-weight:800; font-size:16px; line-height:1; box-shadow:0 2px 6px rgba(0,0,0,.4); }
+  /* card-filled: карта залита цветом масти, текст белый */
+  .card { color:#fff !important; border:1px solid rgba(255,255,255,.25); }
+  .card.sp-s { background:#0f172a; }
+  .card.sp-h { background:#dc2626; }
+  .card.sp-d { background:#2563eb; }
+  .card.sp-c { background:#16a34a; }
+  .board { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; gap:7px; }
+  .board .card { width:46px; height:64px; font-size:19px; }
+  .pot { position:absolute; left:50%; top:calc(50% + 56px); transform:translateX(-50%);
+         background:rgba(0,0,0,.45); border:1px solid var(--line); border-radius:999px;
+         padding:3px 11px; font-size:11.5px; color:#cbd5e1; white-space:nowrap; }
+
+  .card-panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+  .hist { background:#18213a; border:1px solid var(--line); border-radius:8px; padding:10px;
+          font-size:13px; color:#cbd5e1; white-space:pre-line; margin-bottom:12px; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:6px 0 12px; }
+  .opt { padding:12px 10px; border-radius:10px; border:1px solid var(--line); background:#1b2440;
+         color:var(--text); font-weight:600; cursor:pointer; font-size:14px; width:100%; }
+  .opt:active { transform: scale(.985); }
+  .opt.sel { background:var(--accent); border-color:var(--accent); color:#fff; }
+  label { display:block; color:var(--muted); font-size:12px; margin:10px 0 4px; }
+  input[type=text], input[type=password] { width:100%; padding:11px 12px; background:#18213a; color:var(--text);
+        border:1px solid var(--line); border-radius:10px; font-size:16px; }
+  .btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+  button.primary { padding:12px 18px; border-radius:10px; border:1px solid var(--accent);
+                   background:var(--accent); color:#fff; font-weight:700; cursor:pointer; font-size:15px; flex:1; }
+  button.plain { padding:12px 16px; border-radius:10px; border:1px solid var(--line);
+                 background:#1b2440; color:var(--text); font-weight:600; cursor:pointer; font-size:14px; }
+  .verdict { margin-top:14px; font-size:14px; }
+  .pair-badge { display:inline-block; margin:0 0 8px; padding:2px 10px; border-radius:999px;
+                font-size:11.5px; letter-spacing:.03em; font-weight:600; }
+  .pair-badge.before { background:#1e3a5f; color:#93c5fd; border:1px solid #2563eb; }
+  .pair-badge.after  { background:#3b2a12; color:#fbbf24; border:1px solid #b45309; }
+  .pair-chip { font-size:10px; font-weight:700; letter-spacing:.04em; padding:1px 7px; border-radius:999px; }
+  .pair-chip.before { background:#1e3a5f; color:#93c5fd; }
+  .pair-chip.after  { background:#3b2a12; color:#fbbf24; }
+  .ref-solution { margin:14px 0 6px; padding:12px 14px; border-radius:10px;
+                  background:#0f1a2e; border:1px solid #2563eb; }
+  .ref-head { font-weight:700; font-size:15px; color:#93c5fd; margin-bottom:6px; }
+  .ref-body { font-size:13.5px; color:var(--text); margin-bottom:6px; }
+  .ref-note { font-size:13px; color:var(--muted); margin-bottom:6px; }
+  .ref-plan { font-size:13px; color:#c7d2fe; }
+  textarea#expl { width:100%; background:#0e1729; color:var(--text); border:1px solid var(--line);
+                  border-radius:8px; padding:8px 10px; font:inherit; font-size:13.5px; resize:vertical; }
+  .ok { color:var(--good); } .no { color:var(--bad); } .mid { color:var(--warn); }
+  .score { color:var(--muted); font-size:13px; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:99px; border:1px solid var(--line);
+         font-size:11px; color:var(--muted); }
+  .spot-row { text-align:left; width:100%; background:#18213a; border:1px solid var(--line);
+              border-radius:9px; padding:8px 10px; color:var(--text); cursor:pointer; font-size:12.5px;
+              display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .spot-row.current { background:#1d4ed8; border-color:#3b82f6; }
+  .hidden { display:none !important; }
+
+
+  .range-open { cursor: pointer; }
+  .seat[data-pos]:hover .badge { border-color: #60a5fa; color: #bfdbfe; }
+  /* range-drawer: панель сбоку на десктопе, шторка снизу на телефоне */
+  /* goalBlockJs: цель из спектра соперника и план по ветвям */
+  .hidden-input { display:none; }
+  .gblock { margin-bottom: 10px; }
+  .act-box2 { border:2px solid var(--line); border-radius:10px; background:#18213a; padding:9px; margin-bottom:8px; }
+  .act-box2.on { border-color:#3b82f6; background:#1b2a52; }
+  .act-head2 { display:flex; align-items:center; gap:9px; cursor:pointer; user-select:none; }
+  .act-chk { width:20px; height:20px; border-radius:5px; border:2px solid #4b5563; background:#0f172a;
+             display:flex; align-items:center; justify-content:center; font-size:13px; color:#fff; }
+  .act-box2.on .act-chk { background:#3b82f6; border-color:#3b82f6; }
+  .act-name { font-weight:700; font-size:14px; }
+  .act-num { margin-left:auto; color:var(--muted); font-size:11.5px; }
+  .act-body2 { display:none; margin-top:8px; }
+  .act-box2.on .act-body2 { display:block; }
+  /* four-color: четырёхцветная колода */
+  .s-c { color:#16a34a; }   /* трефы — зелёные */
+  .s-h { color:#dc2626; }   /* черви — красные */
+  .s-s { color:#0f172a; }   /* пики — чёрные */
+  .s-d { color:#2563eb; }   /* бубны — синие */
+  .s-h::before, .s-d::before, .s-s::before, .s-c::before { font-size:.95em; }
+  .board-pill { background:#f8fafc !important; border-color:#cbd5e1 !important; color:#0f172a !important; }
+
+  /* goal-mid: сетка цели среднего размера */
+  .g-grid { display:grid; grid-template-columns:repeat(13, minmax(0,1fr)); gap:2px;
+            width:100%; max-width:520px; margin:0 auto;
+            touch-action:none; user-select:none; -webkit-user-select:none; }
+  .g-cell { aspect-ratio:1/1; min-width:0; overflow:hidden; display:flex; align-items:center; justify-content:center;
+            font-size:clamp(7.5px, 1.15vw, 10.5px); background:#0f172a; border-radius:3px;
+            color:#3f4a63; font-weight:700; letter-spacing:-.2px; }
+  .g-cell.his { background:#3b2a63; color:#c4b5fd; }
+  .g-cell.sel { background:#1d4ed8; color:#fff; }
+  .g-cell.blocked { opacity:.3; }
+  .g-cell.taken { opacity:.5; box-shadow: inset 0 0 0 1px rgba(147,197,253,.5); } /* goal-exclusive */
+  .g-chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
+  .g-chip { padding:3px 8px; border-radius:999px; background:#0f172a; border:1px solid var(--line); font-size:11.5px; }
+  .g-chip b { color:#93c5fd; }
+  .branchlbl { font-size:12.5px; color:#c7d2fe; font-weight:600; margin:8px 0 5px; }
+  .plrow { display:flex; gap:6px; flex-wrap:wrap; }
+  .plopt { flex:1 1 calc(33% - 6px); padding:9px 5px; border:2px solid var(--line); border-radius:9px;
+           background:#18213a; text-align:center; font-size:12px; font-weight:600; cursor:pointer; }
+  .plopt.on { border-color:#10b981; background:#064e3b; color:#d1fae5; }
+  .gnote { color:var(--muted); font-size:11.5px; }
+
+  .range-modal { position: fixed; inset: 0; background: transparent; display: none;
+                 justify-content: flex-end; align-items: stretch; z-index: 50; pointer-events: none; }
+  .range-modal.open { display: flex; }
+  .range-box { background: rgba(35,46,77,.98); border: 1px solid var(--line);
+               border-radius: 14px 0 0 14px; padding: 12px; width: 420px; max-width: 46vw;
+               height: 100vh; overflow-y: auto; pointer-events: auto;
+               box-shadow: -8px 0 24px rgba(0,0,0,.45); }
+  @media (max-width: 720px) {
+    .range-modal { align-items: flex-end; justify-content: center; background: rgba(9,13,25,.35); }
+    .range-box { width: 100%; max-width: 100%; height: auto; max-height: 62vh;
+                 border-radius: 14px 14px 0 0; border-left: 1px solid var(--line); }
+    .pc { font-size: 7.5px; }
+  }
+  .range-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .range-tab { font-size: 11.5px; padding: 5px 9px; border-radius: 999px; border: 1px solid var(--line);
+               background: #1b2440; color: var(--muted); cursor: pointer; }
+  .range-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  /* range-grid-fix: сетка строго в ширину панели */
+  .range-grid { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; width: 100%;
+                touch-action: none; user-select: none; -webkit-user-select: none; }
+  .range-box { overflow-x: hidden; }
+  .pc { aspect-ratio: 1/1; min-width: 0; overflow: hidden; display: flex; align-items: center; justify-content: center;
+        font-size: 7.5px; border-radius: 3px; background: #18213a; color: #475569; font-weight: 600; letter-spacing: -0.2px; }
+  .pc.st-three { background: #7c3aed; color: #fff; }
+  .pc.st-call { background: #f59e0b; color: #1f2937; }
+  .pc.cut { background: #111827; color: #374151; text-decoration: line-through; }
+  @media (max-width: 480px) { .pc { font-size: 7px; } }
+
+  @media (max-width: 480px) {
+    .wrap { padding:10px 10px calc(80px + env(safe-area-inset-bottom)); }
+    h1 { font-size:16px; }
+    .card-panel { padding:11px; border-radius:10px; }
+    .table-wrap { aspect-ratio: 1/1; }
+    .felt { left:4%; top:10%; width:92%; height:80%; border-width:5px; }
+    .card { width:34px; height:48px; font-size:14px; border-radius:6px; }
+    .board .card { width:40px; height:56px; font-size:17px; }
+    .pot { top:calc(50% + 48px); font-size:10.5px; padding:2px 9px; }
+    .badge { min-width:38px; font-size:10px; padding:3px 7px; }
+    .opts { grid-template-columns:1fr; }
+    .opt { padding:13px 10px; font-size:15px; }
+    .hist { font-size:12.5px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Постфлоп-тренажёр</h1>
+    <span class="chip off" id="sync-chip">☁️ выкл</span>
+  </header>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.14-черновик · сетка «что меня бьёт»</div>
+  <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
+
+  <div class="btns" style="margin:0 0 12px;">
+    <button class="plain" id="top-pull" style="flex:1; border-color:#2563eb; color:#93c5fd;">☁️ Из облака</button>
+    <button class="plain" id="top-push" style="flex:1; border-color:#16a34a; color:#86efac;">☁️ В облако</button>
+  </div>
+
+  <div class="card-panel">
+    <div id="spot-list-toggle" style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; cursor:pointer; user-select:none;">
+      <h3 style="margin:0; font-size:15px;"><span id="spot-arrow">▾</span> Раздачи в тренажёре</h3>
+      <span class="score" id="spot-count"></span>
+    </div>
+    <div id="spot-list" style="margin-top:10px; display:flex; flex-direction:column; gap:6px;"></div>
+  </div>
+
+  <div id="app"></div>
+
+  <div class="card-panel">
+    <div class="score" id="score"></div>
+    <div class="btns"><button class="plain" id="restart">Начать заново</button></div>
+  </div>
+
+  <div class="card-panel">
+    <div id="bd-toggle" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
+      <h3 style="margin:0; font-size:15px;"><span id="bd-arrow">▸</span> 📊 Разбор: где проседаю</h3>
+      <span class="chip" id="bd-worst"></span>
+    </div>
+    <div id="breakdown" class="hidden" style="margin-top:12px;"></div>
+  </div>
+
+  <div class="card-panel">
+    <div id="add-toggle" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
+      <h3 style="margin:0; font-size:15px;"><span id="add-arrow">▸</span> ➕ Добавить раздачу</h3>
+      <span class="chip" id="add-count"></span>
+    </div>
+    <div id="add-body" class="hidden" style="margin-top:12px;">
+      <label>Вставь текст раздачи из лога GG (можно одну)</label>
+      <textarea id="add-text" rows="6" placeholder="Poker Hand #HD...: Hold'em No Limit ($0.01/$0.02) ..." style="width:100%; background:#18213a; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px; font-family:monospace; font-size:12px;"></textarea>
+      <div class="btns"><button class="primary" id="add-parse">Разобрать текст</button></div>
+
+      <div id="add-form" class="hidden" style="margin-top:10px;">
+        <div class="score" id="add-found" style="margin-bottom:8px;"></div>
+
+        <label>Улица</label>
+        <select id="add-street" style="width:100%; padding:11px; border-radius:10px; background:#18213a; color:var(--text); border:1px solid var(--line); font-size:15px;">
+          <option value="Флоп">Флоп</option><option value="Тёрн">Тёрн</option><option value="Ривер">Ривер</option>
+        </select>
+
+        <label>Банк перед решением ($)</label>
+        <input type="text" id="add-pot" inputmode="decimal">
+
+        <label>Варианты действий (через запятую)</label>
+        <input type="text" id="add-options" value="Чек, Бет 1/3 банка, Бет 2/3 банка, Олл-ин">
+
+        <label>Правильное действие (эталон)</label>
+        <input type="text" id="add-correct">
+
+        <label>Цель эталона</label>
+        <input type="text" id="add-goal" placeholder="колл от Qx, фолд от A-high">
+
+        <label>План эталона</label>
+        <input type="text" id="add-plan" placeholder="на рейз — фолд, на чек — бет 2/3">
+
+        <label>Заметка (почему так)</label>
+        <input type="text" id="add-note">
+
+        <div class="btns">
+          <button class="primary" id="add-save">Сохранить в тренажёр</button>
+          <button class="plain" id="add-cancel">Отмена</button>
+        </div>
+        <p class="score" id="add-msg" style="margin-top:8px;"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-panel">
+    <div id="sync-toggle" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
+      <h3 style="margin:0; font-size:15px;"><span id="sync-arrow">▸</span> ☁️ Синхронизация</h3>
+      <span class="chip" id="sync-state">не настроена</span>
+    </div>
+    <div id="sync-body" class="hidden" style="margin-top:12px;">
+      <label>Bin ID (JSONBin)</label>
+      <input type="text" id="sync-bin" placeholder="65f1a...">
+      <label>X-Master-Key</label>
+      <input type="password" id="sync-key" placeholder="$2b$10$...">
+      <div class="btns">
+        <button class="primary" id="sync-connect">Подключить</button>
+        <button class="plain" id="sync-pull">Из облака</button>
+        <button class="plain" id="sync-push">В облако</button>
+        <button class="plain" id="sync-off">Отключить</button>
+      </div>
+      <p class="score" id="sync-hint" style="margin:10px 0 0;"></p>
+    </div>
+  </div>
+
+  <div class="card-panel">
+    <h3 style="margin:0 0 8px; font-size:15px;">🎯 База для разметки</h3>
+    <p class="score" style="margin:0 0 8px;">Диапазоны берутся из префлоп-тренажёра (тот же X-Master-Key из синхронизации).</p>
+    <select id="pf-base-select" style="width:100%;background:#0e1729;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;"></select>
+    <div class="btns">
+      <button class="plain" id="pf-base-reload">🔄 Обновить базы из префлоп-тренажёра</button>
+    </div>
+    <p class="score" id="pfbase-status"></p>
+  </div>
+
+  <div class="btns" style="margin-top:0;">
+    <button class="plain hidden" id="install-btn" style="flex:1;">📲 Установить на телефон</button>
+  </div>
+</div>
+
+<div class="range-modal" id="range-modal">
+  <div class="range-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+      <h3 id="range-title" style="margin:0; font-size:15px;">Диапазон</h3>
+      <button class="plain" id="range-close" style="padding:6px 12px;">Закрыть</button>
+    </div>
+    <div id="range-tabs" class="range-tabs"></div>
+    <div id="range-grid" class="range-grid"></div>
+    <div id="range-legend" class="score" style="margin-top:8px;"></div>
+    <div class="btns" style="margin-top:10px;">
+      <button class="primary" id="narrow-save" style="flex:1;">Сохранить сужение</button>
+      <button class="plain" id="narrow-reset" style="flex:0 0 auto;">Вернуть всё</button>
+      <button class="plain" id="narrow-clear" style="flex:0 0 auto; border-color:#7f1d1d; color:#fca5a5;">Сбросить сохранённое</button>
+    </div>
+    <label style="margin-top:8px;">Зачем сузил (кратко)</label>
+    <select id="narrow-purpose" style="width:100%; padding:9px; border-radius:9px; background:#18213a; color:var(--text); border:1px solid var(--line); font-size:14px;">
+      <option value="line">По линии: так он играет флоп</option>
+      <option value="value">Оставил только руки, которые платят</option>
+      <option value="bluff">Оставил дро и блефы</option>
+      <option value="fold">Убрал всё, что бьёт меня</option>
+    </select>
+    <div id="narrow-info" class="score" style="margin-top:6px;"></div>
+    <p id="range-caveat" class="score" style="margin-top:8px; color:#94a3b8;">
+      Это диапазон открытия. Если в этой раздаче он лимпил, коллил или 3-бетил — используй его как ориентир, а не как факт.
+    </p>
+  </div>
+</div>
+
+<div class="range-modal" id="beat-modal">
+  <div class="range-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+      <h3 style="margin:0; font-size:15px;">🗺 Что меня бьёт</h3>
+      <button class="plain" id="beat-close" style="padding:6px 12px;">Закрыть</button>
+    </div>
+    <div id="beat-info" class="score" style="margin-bottom:8px;"></div>
+    <div id="beat-grid" class="range-grid"></div>
+    <div id="beat-legend" class="score" style="margin-top:8px;"></div>
+    <div id="beat-list" class="score" style="margin-top:8px;"></div>
+  </div>
+</div>
+
+<script>
+/*CORE-BEGIN*/
+const SLOTS = [
+  { x: 50, y: 92 }, { x: 14, y: 70 }, { x: 12, y: 28 },
+  { x: 50, y: 6  }, { x: 88, y: 28 }, { x: 86, y: 70 }
+];
+const RING = ["BTN", "SB", "BB", "UTG", "MP", "CO"];
+
+/*SPOTS-BEGIN*/
+const BUILTIN_SPOTS = [
+ {
+  "id": "HD3156966835",
+  "villains": [
+   "MP"
+  ],
+  "street": "Тёрн",
+  "board": "Js 7c Qs 8c",
+  "hole": "Kc Kh",
+  "position": "CO",
+  "pot": 1.17,
+  "stack": 2.58,
+  "hist": "Префлоп: UTG — фолд; MP — рейз до $0.06; ты — рейз до $0.18; BTN — фолд; SB — фолд; BB — фолд; MP — колл $0.12\nФлоп Js 7c Qs: MP — бет $0.39; ты — колл $0.39\nТёрн 8c: MP — чек. Твой ход.",
+  "options": [
+   "Чек",
+   "Бет 1/3 банка",
+   "Бет 2/3 банка",
+   "Олл-ин"
+  ],
+  "correct": "Бет 2/3 банка",
+  "goal": "Колл от Qx и Jx: он чекнул, значит чаще слабее. Фолды мне не нужны.",
+  "plan": "Ривер: на безопасной карте — добор, на пике или оверкарте — чек и решение по ставке.",
+  "note": "Оверпара на тёрне после его чека — это ставка. Чек-бэк даёт бесплатную карту дро и недобирает.",
+  "ref": {
+   "call": [
+    "KQs",
+    "QJs",
+    "Q9s",
+    "JTs",
+    "J9s",
+    "TT",
+    "99",
+    "87s",
+    "76s",
+    "65s",
+    "T8s",
+    "J8s",
+    "T9s"
+   ],
+   "fold": [
+    "A9s",
+    "A8s",
+    "A6s",
+    "A5s",
+    "A4s",
+    "A3s",
+    "A2s",
+    "K9s",
+    "K8s",
+    "K7s",
+    "K6s",
+    "K5s",
+    "22",
+    "33",
+    "44",
+    "55",
+    "66"
+   ],
+   "raise": [
+    "JJ",
+    "QQ",
+    "77",
+    "88",
+    "KQo",
+    "QJo",
+    "AKs",
+    "AKo",
+    "AA"
+   ],
+   "mixed": [
+    "ATs",
+    "AJs",
+    "AQs",
+    "KJs",
+    "KTs",
+    "QTs"
+   ],
+   "note": "Хочу колл от Qx/Jx/TT-99 и от дро; рейз — сеты и две пары. Мелкие одномастные тузы — по мастям: с пиками фолдят, с бубнами идут дальше."
+  },
+  "refQuality": "heuristic",
+  "preflopMode": "rfi",
+  "refAction": "bet"
+ },
+ {
+  "id": "HD3156921463",
+  "villains": [
+   "BTN"
+  ],
+  "street": "Тёрн",
+  "board": "3c 4s Qd Kh",
+  "hole": "2d Kd",
+  "position": "BB",
+  "pot": 0.05,
+  "stack": 1.74,
+  "hist": "Префлоп: BTN — колл $0.02 (лимп); SB — фолд; ты — чек\nФлоп 3c 4s Qd: ты — чек; BTN — чек\nТёрн Kh: твой ход.",
+  "options": [
+   "Чек",
+   "Бет 1/3 банка",
+   "Бет 2/3 банка",
+   "Олл-ин"
+  ],
+  "correct": "Бет 2/3 банка",
+  "goal": "Колл от Qx, 4x и дро. Он лимпнул, значит у него широко и часто мусор — но Qx платит.",
+  "plan": "Ривер: если не приходит пика и не спаривается доска — ещё ставка 2/3. На рейз — фолд.",
+  "note": "Топ-пара с младшим кикером — всё равно топ-пара. Чек здесь превращает руку в «поймал/не поймал».",
+  "ref": {
+   "call": [
+    "55",
+    "66",
+    "77",
+    "88",
+    "99",
+    "TT",
+    "JJ",
+    "Q9s",
+    "QTs",
+    "QJs",
+    "Q8s",
+    "Q7s",
+    "Q5s",
+    "K9s",
+    "K8s",
+    "K5s",
+    "54s",
+    "65s",
+    "76s",
+    "87s",
+    "98s",
+    "A2s",
+    "A3s",
+    "A4s",
+    "A5s",
+    "32s",
+    "53s",
+    "63s",
+    "64s",
+    "75s",
+    "74s",
+    "K2s",
+    "K3s",
+    "K4s",
+    "QJo",
+    "QTo",
+    "JTo"
+   ],
+   "fold": [
+    "22",
+    "A6s",
+    "A7s",
+    "A8s",
+    "A9s",
+    "A6o",
+    "A7o",
+    "A8o",
+    "A9o",
+    "K9o",
+    "K8o",
+    "K7o",
+    "K6o",
+    "K5o",
+    "Q9o",
+    "Q8o",
+    "Q7o",
+    "J9o",
+    "T9o",
+    "32o",
+    "42s",
+    "52s",
+    "62s",
+    "85s",
+    "86s",
+    "96s",
+    "97s",
+    "T7s",
+    "T8s",
+    "87o",
+    "ATo",
+    "KTo"
+   ],
+   "raise": [
+    "33",
+    "44",
+    "43s",
+    "QQ",
+    "KK",
+    "AA",
+    "KQo",
+    "KQs",
+    "AKo",
+    "AKs"
+   ],
+   "mixed": [
+    "A2o",
+    "A3o",
+    "A4o",
+    "A5o"
+   ],
+   "note": "Хочу колл от пар хуже и от дро, фолд — от воздуха. Мелкие офсьют-тузы смешанные: часть коллит по цене, часть фолдит."
+  },
+  "refQuality": "heuristic",
+  "preflopMode": "limp",
+  "refAction": "bet"
+ },
+ {
+  "id": "HD3156989202",
+  "villains": [
+   "BB"
+  ],
+  "street": "Флоп",
+  "board": "9s 5c 2d",
+  "hole": "Jd Ad",
+  "position": "CO",
+  "pot": 0.55,
+  "stack": 1.08,
+  "hist": "Префлоп: UTG — фолд; ты — рейз до $0.06; BTN — колл $0.06; SB — фолд; BB — рейз до $0.25; ты — колл $0.19; BTN — фолд\nФлоп 9s 5c 2d: BB — бет $0.57. Твой ход.",
+  "options": [
+   "Фолд",
+   "Колл",
+   "Рейз-олл-ин"
+  ],
+  "correct": "Фолд",
+  "goal": "Цели нет: AJs без пары и без дро против пот-бета. Платить нечем.",
+  "plan": "—",
+  "note": "Ошибка была до флопа: против 3-бета больше 10 bb — 4-бет или фолд. Колл «посмотреть флоп» стоил $0.19 и всё равно привёл к фолду.",
+  "refQuality": "none",
+  "preflopMode": "3bet"
+ },
+ {
+  "id": "HD3156875482",
+  "villains": [
+   "CO"
+  ],
+  "street": "Тёрн",
+  "board": "Kd 8d 9h 5s",
+  "hole": "Ah Kc",
+  "position": "UTG",
+  "pot": 0.31,
+  "stack": 2.01,
+  "hist": "Префлоп: ты — рейз до $0.06; MP — фолд; CO — колл $0.06; BTN — фолд; SB — фолд; BB — фолд\nФлоп Kd 8d 9h: ты — чек; CO — бет $0.08; ты — колл $0.08\nТёрн 5s: твой ход.",
+  "options": [
+   "Фолд",
+   "Колл",
+   "Рейз до 2/3 банка"
+  ],
+  "correct": "Рейз до 2/3 банка",
+  "goal": "Колл от Kx и от бубнового дро. Мне платят хуже — надо забирать, пока доска дровяная.",
+  "plan": "Ривер: если бубна не закрылась — небольшая ставка; на закрывшемся флеше — чек и решение.",
+  "note": "Топ-пара с тузом на дровяной доске — рука для рейза, а не для пассивного колла.",
+  "ref": {
+   "call": [
+    "KTs",
+    "KJs",
+    "K9s",
+    "TT",
+    "JJ",
+    "QQ",
+    "87s",
+    "76s",
+    "65s",
+    "JTs",
+    "QTs",
+    "T9s"
+   ],
+   "fold": [
+    "A9o",
+    "A8o",
+    "KTo",
+    "KJo",
+    "QJo",
+    "QTo",
+    "JTo",
+    "22",
+    "33",
+    "44",
+    "55",
+    "66",
+    "77"
+   ],
+   "raise": [
+    "99",
+    "88",
+    "98s",
+    "KK",
+    "AA"
+   ],
+   "mixed": [
+    "A2s",
+    "A3s",
+    "A4s",
+    "A5s",
+    "A6s",
+    "A7s",
+    "A8s",
+    "A9s",
+    "AKo",
+    "AKs"
+   ],
+   "note": "Ты рейзишь на дровяной доске: хочешь колл от пар хуже и от дро, фолд — от воздуха. A2s–A9s и AK смешанные: с бубнами — флеш-дро, AK — дележ."
+  },
+  "refQuality": "heuristic",
+  "preflopMode": "call",
+  "refAction": "raise"
+ }
+];
+/*SPOTS-END*/
+
+const SUIT = { s: "♠", h: "♥", d: "♦", c: "♣" };
+
+function cardHtml(card) {
+  const r = card[0], s = (card[1] || "").toLowerCase();
+  const map = { s: "sp-s", h: "sp-h", d: "sp-d", c: "sp-c" };
+  return `<div class="card ${map[s] || ""}"><span>${r}</span><span>${SUIT[s] || ""}</span></div>`;
+}
+
+function boardHtml(board) { return board.split(" ").map(cardHtml).join(""); }
+function normalize(s) { return (s || "").toLowerCase().replace(/\s+/g, " ").trim(); }
+
+const HAND_RE = /\b([akqjt2-9]{2}[so]?)\b/;
+const CLASS_WORDS = ["пара", "две пары", "сет", "стрит", "флеш", "дро", "гатшот", "оверпара",
+                     "топ-пара", "туз", "король", "дама", "валет", "десятка"];
+const VALUE_RE = /(колл|заплат|вэлью|хуже|добор)/;
+const BLUFF_RE = /(фолд|выбить|сфолд|давлен)/;
+const AIR_RE = /воздух/;
+
+/* detectPurpose: value / bluff / mixed / none / air-fold (запрещённый) */
+function detectPurpose(text) {
+  const t = normalize(text);
+  const value = VALUE_RE.test(t);
+  const bluff = BLUFF_RE.test(t);
+  if (AIR_RE.test(t) && bluff) return "air-fold";
+  if (value && bluff) return "mixed";
+  if (value) return "value";
+  if (bluff) return "bluff";
+  return "none";
+}
+
+function namesHand(text) {
+  const t = normalize(text);
+  return HAND_RE.test(t) || CLASS_WORDS.some(k => t.includes(k));
+}
+
+function goalIsNamed(text) {
+  if (normalize(text).length < 12) return false;
+  if (!namesHand(text)) return false;
+  const p = detectPurpose(text);
+  return p === "value" || p === "bluff";
+}
+
+function planIsNamed(text) {
+  const t = normalize(text);
+  if (t.length < 10) return false;
+  return ["тёрн", "терн", "ривер", "флоп", "если", "чек", "бет", "фолд", "колл"].some(k => t.includes(k));
+}
+
+/* Сколько игроков реально было в раздаче: при сит-ауте GG может раздавать 5-max, и текст
+   истории тогда использует 5-максимальные позиции (например, без MP). Смотрим подписи в префлопе. */
+function tableRingFor(spot) {
+  const line = String(spot.hist || "").split("\n").find(l => l.indexOf("Префлоп:") === 0) || "";
+  const set = new Set();
+  line.replace(/^Префлоп:\s*/, "").split(";").forEach(part => {
+    const who = part.split("—")[0].trim();
+    if (!who || who === "ты") return;
+    const norm = who.replace(/\s+[0-9a-f]{4,}$/i, "").trim();
+    if (norm) set.add(norm);
+  });
+  const n = set.size + 1;
+  if (n === 5 && set.has("CO")) return ["BTN", "SB", "BB", "UTG", "CO"];
+  if (n === 4) return ["BTN", "SB", "BB", "UTG"];
+  if (n === 3) return ["BTN", "SB", "BB"];
+  return RING;
+}
+
+function tableHtml(spot) {
+  const heroPos = spot.position === "EP" ? "UTG" : spot.position;
+  const ring = tableRingFor(spot);
+  const heroIdx = Math.max(0, ring.indexOf(heroPos));
+  const seats = ring.map((unusedKey, i) => {
+    const key = ring[(heroIdx + i) % ring.length];
+    const slot = SLOTS[i];
+    const hero = i === 0;
+    const label = key === "UTG" ? "EP" : key;
+    const villain = !hero && (spot.villains || []).includes(label);
+    const cards = hero ? `<div class="cards">${spot.hole.split(" ").map(cardHtml).join("")}</div>` : "";
+    const dealer = (key === "BTN") ? `<div class="dealer" style="left:calc(50% + 24px); top:1px;">D</div>` : "";
+    return `<div class="seat" style="left:${slot.x}%; top:${slot.y}%;" data-pos="${label}">
+        ${cards}<div class="badge${hero ? " hero" : ""}${villain ? " villain" : ""} range-open">${label}</div>${dealer}
+      </div>`;
+  }).join("");
+
+  return `<div class="table-wrap">
+      <div class="felt"></div>${seats}
+      <div class="board">${boardHtml(spot.board)}</div>
+      <div class="pot">Банк $${spot.pot.toFixed(2)} · стек $${spot.stack.toFixed(2)}</div>
+    </div>`;
+}
+let SPOTS = BUILTIN_SPOTS.slice();
+/*RANGES-PREFLOP*/
+let RANGES_PREFLOP = {
+ "rfi": {
+  "EP": "AA, AKs, AQs, AJs, ATs, AKo, KK, KQs, KJs, KTs, AQo, KQo, QQ, QJs, QTs, AJo, KJo, JJ, JTs, ATo, TT, 99, 88, 77",
+  "MP": "AA, AKs, AQs, AJs, ATs, A9s, AKo, KK, KQs, KJs, KTs, K9s, AQo, KQo, QQ, QJs, QTs, Q9s, AJo, KJo, QJo, JJ, JTs, J9s, ATo, TT, T9s, 99, 98s, 88, 87s, 77, 76s, 66, 65s, 55",
+  "CO": "AA, AKs, AQs, AJs, ATs, A9s, A8s, A7s, A6s, A5s, A4s, A3s, A2s, AKo, KK, KQs, KJs, KTs, K9s, AQo, KQo, QQ, QJs, QTs, Q9s, AJo, KJo, QJo, JJ, JTs, J9s, ATo, KTo, QTo, JTo, TT, T9s, A9o, 99, 98s, 88, 87s, 77, 76s, 66, 65s, 55, 54s, 44, 33, 22",
+  "BTN": "AA, AKs, AQs, AJs, ATs, A9s, A8s, A7s, A6s, A5s, A4s, A3s, A2s, AKo, KK, KQs, KJs, KTs, K9s, K8s, K7s, K6s, K5s, K4s, K3s, K2s, AQo, KQo, QQ, QJs, QTs, Q9s, Q8s, Q7s, Q6s, Q5s, AJo, KJo, QJo, JJ, JTs, J9s, J8s, J7s, ATo, KTo, QTo, JTo, TT, T9s, T8s, T7s, A9o, K9o, Q9o, J9o, T9o, 99, 98s, 97s, 96s, A8o, 88, 87s, 86s, 85s, A7o, 87o, 77, 76s, 75s, 74s, A6o, 66, 65s, 64s, 63s, A5o, 55, 54s, 53s, A4o, 44, 43s, A3o, 33, 32s, A2o, 22",
+  "SB": "AA, AKs, AQs, AJs, ATs, A9s, A8s, A7s, A6s, A5s, A4s, A3s, A2s, AKo, KK, KQs, KJs, KTs, K9s, K8s, K7s, AQo, KQo, QQ, QJs, QTs, Q9s, Q8s, AJo, KJo, QJo, JJ, JTs, J9s, J8s, ATo, KTo, QTo, JTo, TT, T9s, T8s, T7s, A9o, K9o, 99, 98s, 97s, 96s, 88, 87s, 86s, 77, 76s, 75s, 66, 65s, 55, 54s, 44, 33, 22"
+ },
+ "3bet_ip": {
+  "CO vs EP": "AA, AKs, AKo, KK, QQ",
+  "CO vs MP": "AA, AKs, AQs, AKo, KK, QQ, JJ",
+  "BTN vs EP": "AA, AKs, AKo, KK, QQ",
+  "BTN vs MP": "AA, AKs, AQs, AKo, KK, QQ, JJ",
+  "BTN vs CO": "AA, AKs, AQs, AJs, AKo, KK, QQ, JJ, TT"
+ },
+ "3bet_oop": {
+  "SB vs EP": "AA, AKs, AKo, KK, QQ",
+  "SB vs MP": "AA, AKs, AQs, AKo, KK, QQ, JJ",
+  "SB vs CO": "AA, AKs, AQs, AJs, AKo, KK, QQ, JJ, TT",
+  "SB vs BTN": "AA, AKs, AQs, AJs, AKo, KK, KQs, AQo, QQ, JJ, TT, 99"
+ },
+ "bb": {
+  "vs EP": {
+   "3bet": "AA, AKs, AKo, KK, QQ, JJ, TT",
+   "call": "AQs, AJs, ATs, KQs, KJs, AQo, KQo, QJs, AJo, JTs, 99, 88, 77, 66, 55, 44, 33, 22"
+  },
+  "vs MP": {
+   "3bet": "AA, AKs, AQs, AKo, KK, QQ, JJ, TT",
+   "call": "AJs, ATs, A9s, KQs, KJs, KTs, K9s, AQo, KQo, QJs, QTs, Q9s, AJo, KJo, QJo, JTs, J9s, ATo, KTo, QTo, JTo, T9s, A9o, 99, 98s, 88, 87s, 77, 76s, 66, 65s, 55, 44, 33, 22"
+  },
+  "vs CO": {
+   "3bet": "AA, AKs, AQs, AJs, AKo, KK, QQ, JJ, TT",
+   "call": "ATs, A9s, A8s, A7s, A6s, A5s, A4s, A3s, A2s, KQs, KJs, KTs, K9s, AQo, KQo, QJs, QTs, Q9s, AJo, KJo, QJo, JTs, J9s, ATo, KTo, QTo, JTo, T9s, T8s, A9o, 99, 98s, 97s, 88, 87s, 86s, 77, 76s, 75s, 66, 65s, 55, 54s, 44, 33, 22"
+  },
+  "vs BTN": {
+   "3bet": "AA, AKs, AQs, AJs, AKo, KK, KQs",
+   "call": "ATs, A9s, A8s, A7s, A6s, A5s, A4s, A3s, A2s, KJs, KTs, K9s, K8s, K7s, K6s, K5s, AQo, KQo, QQ, QJs, QTs, Q9s, Q8s, Q7s, AJo, KJo, QJo, JJ, JTs, J9s, J8s, J7s, ATo, KTo, QTo, JTo, TT, T9s, T8s, T7s, T6s, A9o, K9o, Q9o, J9o, T9o, 99, 98s, 97s, 96s, 95s, A8o, K8o, Q8o, J8o, T8o, 98o, 88, 87s, 86s, 85s, 84s, A7o, K7o, 97o, 87o, 77, 76s, 75s, 74s, 73s, A6o, 86o, 76o, 66, 65s, 64s, 63s, 62s, A5o, 75o, 65o, 55, 54s, 53s, 52s, A4o, 64o, 54o, 44, 43s, 42s, A3o, 53o, 43o, 33, 32s, A2o, 22"
+  },
+  "vs SB": {
+   "3bet": "AA, AKs, AQs, AJs, ATs, AKo, KK, KQs, AQo, KQo, QQ, A6o",
+   "call": "A9s, A8s, A7s, A6s, A5s, A4s, A3s, A2s, KJs, KTs, K9s, K8s, K7s, K6s, K5s, K4s, K3s, K2s, QJs, QTs, Q9s, Q8s, Q7s, Q6s, Q5s, Q4s, Q3s, Q2s, AJo, KJo, QJo, JJ, JTs, J9s, J8s, J7s, J6s, J5s, J4s, J3s, J2s, ATo, KTo, QTo, JTo, TT, T9s, T8s, T7s, T6s, T5s, T4s, T3s, T2s, A9o, K9o, Q9o, J9o, T9o, 99, 98s, 97s, 96s, 95s, 94s, 93s, 92s, A8o, K8o, Q8o, J8o, T8o, 98o, 88, 87s, 86s, 85s, 84s, 83s, 82s, A7o, K7o, Q7o, J7o, T7o, 97o, 87o, 77, 76s, 75s, 74s, 73s, 72s, K6o, Q6o, J6o, T6o, 96o, 86o, 76o, 66, 65s, 64s, 63s, 62s, A5o, K5o, Q5o, J5o, T5o, 95o, 85o, 75o, 65o, 55, 54s, 53s, 52s, A4o, K4o, Q4o, J4o, T4o, 94o, 84o, 74o, 64o, 54o, 44, 43s, 42s, A3o, K3o, Q3o, J3o, T3o, 33, 32s, A2o, K2o, Q2o, J2o, T2o, 22"
+  }
+ }
+};
+
+const RANKS13 = "AKQJT98765432";
+
+function rIdx(c) { return RANKS13.indexOf(c); }
+
+function expandRange(spec) {
+  const out = new Set();
+  if (!spec) return out;
+  for (const raw of String(spec).split(",")) {
+    const t = raw.trim();
+    if (!t) continue;
+
+    // диапазон вида 22-99 или A2s-A9s
+    const dash = t.match(/^([2-9TJQKA])([2-9TJQKA])([so]?)-([2-9TJQKA])([2-9TJQKA])([so]?)$/);
+    if (dash) {
+      const [, r1, r2, su1, r3, r4] = dash;
+      if (r1 === r2) {
+        const a = rIdx(r1), b = rIdx(r3);
+        for (let k = Math.min(a, b); k <= Math.max(a, b); k++) out.add(RANKS13[k] + RANKS13[k]);
+      } else {
+        const suf = su1 || "s";
+        const hi = r1, lo1 = rIdx(r2), lo2 = rIdx(r4);
+        for (let k = Math.min(lo1, lo2); k <= Math.max(lo1, lo2); k++) {
+          if (RANKS13[k] !== hi) out.add(hi + RANKS13[k] + suf);
+        }
+      }
+      continue;
+    }
+
+    const plus = t.endsWith("+");
+    const base = plus ? t.slice(0, -1) : t;
+    const m = base.match(/^([2-9TJQKA])([2-9TJQKA])([so]?)$/);
+    if (!m) continue;
+    const [, r1, r2, suffix] = m;
+
+    // RANKS13 = "AKQJT98765432": индекс 0 — туз, дальше по убыванию силы.
+    if (r1 === r2) {
+      const from = rIdx(r1);
+      const to = plus ? 0 : from;
+      for (let k = from; k >= to; k--) out.add(RANKS13[k] + RANKS13[k]);
+      continue;
+    }
+
+    const hi = r1;
+    const loFrom = rIdx(r2);
+    const loTo = plus ? rIdx(hi) + 1 : loFrom;
+    for (let k = loFrom; k >= loTo; k--) {
+      const lo = RANKS13[k];
+      if (lo === hi) continue;
+      if (suffix === "s") out.add(hi + lo + "s");
+      else if (suffix === "o") out.add(hi + lo + "o");
+      else { out.add(hi + lo + "s"); out.add(hi + lo + "o"); }
+    }
+  }
+  return out;
+}
+
+function rangesForPosition(pos) {
+  const list = [];
+  const key = pos === "EP" ? "EP" : pos;
+
+  if (RANGES_PREFLOP.rfi && RANGES_PREFLOP.rfi[key]) {
+    list.push({ label: "Открытие (RFI) с " + key, kind: "rfi", three: expandRange(RANGES_PREFLOP.rfi[key]), call: new Set() });
+  }
+
+  const threeIp = RANGES_PREFLOP["3bet_ip"] || {};
+  const threeOop = RANGES_PREFLOP["3bet_oop"] || {};
+  Object.keys(threeIp).forEach(spot => {
+    if (spot.startsWith(key + " ")) {
+      list.push({ label: "3-бет: " + spot, kind: "3bet", three: expandRange(threeIp[spot]), call: new Set() });
+    }
+  });
+  Object.keys(threeOop).forEach(spot => {
+    if (spot.startsWith(key + " ")) {
+      list.push({ label: "3-бет: " + spot, kind: "3bet", three: expandRange(threeOop[spot]), call: new Set() });
+    }
+  });
+
+  if (key === "BB" && RANGES_PREFLOP.bb) {
+    Object.keys(RANGES_PREFLOP.bb).forEach(spot => {
+      const d = RANGES_PREFLOP.bb[spot];
+      list.push({
+        label: "Защита BB " + spot, kind: "bb",
+        three: expandRange(d["3bet"]),
+        call: d["call"] === "__COMPUTED__" ? new Set() : expandRange(d["call"])
+      });
+    });
+  }
+  return list;
+}
+
+function gridCells(entry) {
+  const cells = [];
+  for (let i = 0; i < 13; i++) {
+    for (let j = 0; j < 13; j++) {
+      const r1 = RANKS13[i], r2 = RANKS13[j];
+      let hand, cls;
+      if (i === j) { hand = r1 + r1; cls = "pair"; }
+      else if (i < j) { hand = r1 + r2 + "s"; cls = "suited"; }
+      else { hand = r2 + r1 + "o"; cls = "offsuit"; }
+      let state = "";
+      if (entry.three.has(hand)) state = "st-three";
+      else if (entry.call.has(hand)) state = "st-call";
+      cells.push(`<div class="pc ${cls} ${state}">${hand}</div>`);
+    }
+  }
+  return cells.join("");
+}
+
+let narrowState = null;
+
+/* combosWithBoard: считаем комбо с учётом карт борда */
+const RANK_ORDER = "AKQJT98765432";
+const SUITS = ["s", "h", "d", "c"];
+
+function boardDead(board) {
+  // множество "ранг+масть" для карт борда
+  const dead = new Set();
+  (board || "").split(/\s+/).filter(Boolean).forEach(c => {
+    if (c.length >= 2) dead.add(c[0] + c[1].toLowerCase());
+  });
+  return dead;
+}
+
+function handCombos(hand, dead) {
+  const bd = dead || new Set();
+  let combos = 0;
+
+  if (hand.length === 2) {
+    const r = hand[0];
+    const alive = SUITS.filter(su => !bd.has(r + su)).length;
+    return alive >= 2 ? (alive * (alive - 1)) / 2 : 0;
+  }
+
+  const r1 = hand[0], r2 = hand[1];
+  const suited = hand.endsWith("s");
+  if (suited) {
+    for (const su of SUITS) {
+      if (!bd.has(r1 + su) && !bd.has(r2 + su)) combos++;
+    }
+  } else {
+    for (const su1 of SUITS) {
+      for (const su2 of SUITS) {
+        if (su1 === su2) continue;
+        if (bd.has(r1 + su1) || bd.has(r2 + su2)) continue;
+        combos++;
+      }
+    }
+  }
+  return combos;
+}
+
+function combosOf(setObj, removed, dead) {
+  let total = 0;
+  setObj.forEach(h => { if (!removed.has(h)) total += handCombos(h, dead); });
+  return total;
+}
+
+function totalCombos(entry, dead) {
+  return combosOf(entry.three, new Set(), dead) + combosOf(entry.call, new Set(), dead);
+}
+
+/* narrow-simple: один режим сужения */
+function narrowHintText() {
+  return "Зажми и веди по рукам — они уйдут из диапазона. Одиночный тап тоже работает.";
+}
+
+function narrowResultSets() {
+  const e = narrowState.entry;
+  const base = new Set([...e.three, ...e.call]);
+  const removed = new Set(narrowState.marked);
+  const kept = new Set([...base].filter(h => !removed.has(h)));
+  return { kept, removed };
+}
+
+function renderNarrowGrid() {
+  const box = document.getElementById("range-grid");
+  if (!box || !narrowState) return;
+  const entry = narrowState.entry;
+  const cells = [];
+  for (let a = 0; a < 13; a++) {
+    for (let b = 0; b < 13; b++) {
+      const r1 = RANKS13[a], r2 = RANKS13[b];
+      let hand, cls;
+      if (a === b) { hand = r1 + r1; cls = "pair"; }
+      else if (a < b) { hand = r1 + r2 + "s"; cls = "suited"; }
+      else { hand = r2 + r1 + "o"; cls = "offsuit"; }
+      let st = "";
+      if (entry.three.has(hand)) st = "st-three";
+      else if (entry.call.has(hand)) st = "st-call";
+      if (narrowState.marked.has(hand)) st += " cut";
+      cells.push(`<div class="pc ${cls} ${st}" data-hand="${hand}">${hand}</div>`);
+    }
+  }
+  box.innerHTML = cells.join("");
+
+  const dead = boardDead((narrowState.spot || {}).board || "");
+  const base = totalCombos(entry, dead);
+  const res2 = narrowResultSets();
+  const left = combosOf(new Set(res2.kept), new Set(), dead);
+  const mainLabel = entry.kind === "rfi" ? "рейз" : (entry.kind === "bb" ? "3-бет" : "3-бет");
+  document.getElementById("range-legend").textContent =
+    (entry.three.size ? mainLabel + ": " + entry.three.size + " рук" : "") +
+    (entry.call.size ? " · колл: " + entry.call.size + " рук" : "");
+  document.getElementById("narrow-info").innerHTML =
+    `<div style="color:#93c5fd; margin-bottom:4px;">${narrowHintText()}</div>` +
+    `Комбо у него: <b>${base}</b> → осталось: <b>${left}</b>` +
+    (narrowState.marked.size ? ` · убрано рук: <b>${narrowState.marked.size}</b>` : "");
+
+  if (!box.dataset.paintBound) {
+    box.dataset.paintBound = "1";
+    const baseSetOf = () => new Set([...narrowState.entry.three, ...narrowState.entry.call]);
+    const cellAt = (e) => {
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      return el && el.closest ? el.closest(".pc") : null;
+    };
+    const applyHand = (hand, value) => {
+      if (value) narrowState.marked.add(hand);
+      else narrowState.marked.delete(hand);
+    };
+
+    /* paintLight: во время протяжки по сетке сужения меняем только класс клетки */
+    let narrowDirty = false;
+
+    box.addEventListener("pointerdown", (e) => {
+      const c = e.target.closest(".pc");
+      if (!c || !narrowState) return;
+      const hand = c.dataset.hand;
+      if (!baseSetOf().has(hand)) return;
+      narrowState.paint = !narrowState.marked.has(hand);
+      applyHand(hand, narrowState.paint);
+      c.classList.toggle("cut", narrowState.paint);
+      narrowDirty = true;
+      e.preventDefault();
+    });
+
+    box.addEventListener("pointermove", (e) => {
+      if (narrowState.paint === undefined) return;
+      const c = cellAt(e);
+      if (!c) return;
+      const hand = c.dataset.hand;
+      if (!baseSetOf().has(hand)) return;
+      if (narrowState.marked.has(hand) !== narrowState.paint) {
+        applyHand(hand, narrowState.paint);
+        c.classList.toggle("cut", narrowState.paint);
+        narrowDirty = true;
+        e.preventDefault();
+      }
+    });
+
+    const finishNarrow = () => {
+      if (narrowDirty) { narrowDirty = false; renderNarrowGrid(); }
+    };
+    box.addEventListener("pointerup", finishNarrow);
+    box.addEventListener("pointercancel", finishNarrow);
+    box.addEventListener("pointerleave", finishNarrow);
+
+    window.addEventListener("pointerup", () => {
+      if (narrowState) narrowState.paint = undefined;
+    });
+    window.addEventListener("pointercancel", () => {
+      if (narrowState) narrowState.paint = undefined;
+    });
+  }
+}
+
+function openRangeModal(pos, spotIdx) {
+  const spot0 = SPOTS[spotIdx] || {};
+  const list = rangesForPosition(pos);
+
+  /* lineBaseTab: для колла и лимпа первым табом — диапазон этой линии */
+  const mode = preflopModeOf(spot0);
+  if (mode === "call" || mode === "limp") {
+    const base = baseRangeForSpot(spot0, pos);
+    if (base && base.length) {
+      list.unshift({
+        label: mode === "limp" ? "Лимп-диапазон" : "Диапазон колла",
+        kind: "line",
+        three: new Set(base),
+        call: new Set()
+      });
+    }
+  }
+
+  const modal = document.getElementById("range-modal");
+  if (!modal) return;
+
+  document.getElementById("narrow-info").textContent = "";
+
+  if (!list.length) {
+    document.getElementById("range-title").textContent = pos;
+    document.getElementById("range-tabs").innerHTML = "";
+    document.getElementById("range-grid").innerHTML = "<p class='score'>Для этой позиции чартов нет.</p>";
+    document.getElementById("range-legend").textContent = "";
+    modal.classList.add("open");
+    return;
+  }
+
+  const spot = SPOTS[spotIdx] || {};
+  document.getElementById("range-title").textContent = "Диапазон: " + pos;
+  document.getElementById("range-legend").textContent = "";
+
+  document.getElementById("range-tabs").innerHTML = list.map((e, i) =>
+    `<button class="range-tab" data-tab="${i}">${e.label}</button>`).join("");
+
+  const draw = (i) => {
+    narrowState = { entry: list[i], marked: new Set(), spot: spot, pos: pos, paint: undefined };
+    renderNarrowGrid();
+    document.querySelectorAll(".range-tab").forEach((b, k) => b.classList.toggle("active", k === i));
+  };
+
+  document.getElementById("range-tabs").querySelectorAll(".range-tab").forEach(b => {
+    b.addEventListener("click", () => draw(Number(b.dataset.tab)));
+  });
+
+  draw(0);
+  modal.classList.add("open");
+}
+
+/*RANGES-END*/
+/*CORE-END*/
+
+/* ---------- состояние и синхронизация ---------- */
+const STATE_KEY = "pp_state";
+const SYNC_KEY = "pp_sync_config";
+
+let state = { answered: [], stats: { answered: 0, goal: 0, plan: 0 }, answers: [], narrowed: [], savedAt: 0, note: "" };
+try {
+  const raw = JSON.parse(localStorage.getItem(STATE_KEY) || "{}");
+  if (raw && typeof raw === "object") state = Object.assign(state, raw);
+  if (!Array.isArray(state.answered)) state.answered = [];
+  if (!state.stats) state.stats = { answered: 0, goal: 0, plan: 0 };
+  if (!Array.isArray(state.answers)) state.answers = [];
+  if (!Array.isArray(state.narrowed)) state.narrowed = [];
+} catch (e) {}
+
+function saveState() {
+  state.savedAt = Date.now();
+  try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+function syncCfg() {
+  try { return JSON.parse(localStorage.getItem(SYNC_KEY) || "null"); } catch (e) { return null; }
+}
+
+function updateSyncUI() {
+  const cfg = syncCfg();
+  const chip = document.getElementById("sync-chip");
+  const st = document.getElementById("sync-state");
+  const hint = document.getElementById("sync-hint");
+  if (chip) {
+    chip.className = "chip " + (cfg ? "on" : "off");
+    chip.textContent = cfg ? "☁️ синк" : "☁️ выкл";
+  }
+  if (st) st.textContent = cfg ? "подключена" : "не настроена";
+  if (cfg && hint) hint.textContent = "Данные уходят в облако после каждого ответа.";
+}
+
+async function cloudPull(silent) {
+  const cfg = syncCfg();
+  if (!cfg || !cfg.binId || !cfg.apiKey) return false;
+  try {
+    const res = await fetch(`https://api.jsonbin.io/v3/b/${cfg.binId}/latest`, { headers: { "X-Master-Key": cfg.apiKey } });
+    if (!res.ok) { if (!silent) alert("JSONBin: ошибка " + res.status); return false; }
+    const json = await res.json();
+    const rec = json.record || {};
+    if (rec.stats) {
+      state = Object.assign({}, state, rec);
+      saveState();
+      bootQuiz();
+      updateAddCount();
+      renderBreakdown();
+      if (!silent) alert("Загружено из облака");
+      return true;
+    }
+    if (!silent) alert("В облаке пока нет данных");
+  } catch (e) {
+    if (!silent) alert("Ошибка сети");
+  }
+  return false;
+}
+
+let pushTimer = null;
+function cloudPush(force) {
+  const cfg = syncCfg();
+  if (!cfg || !cfg.binId || !cfg.apiKey) return;
+  if (pushTimer) clearTimeout(pushTimer);
+  pushTimer = setTimeout(async () => {
+    try {
+      await fetch(`https://api.jsonbin.io/v3/b/${cfg.binId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "X-Master-Key": cfg.apiKey },
+        body: JSON.stringify({ savedAt: new Date().toISOString(), ...state })
+      });
+    } catch (e) {}
+  }, force ? 0 : 800);
+}
+
+/* ---------- тренажёр ---------- */
+let idx = 0, selected = null, answered = false;
+const answeredSet = new Set(state.answered || []);
+
+function saveAnswered() {
+  state.answered = Array.from(answeredSet);
+  saveState();
+  cloudPush();
+}
+
+function renderSpotList() {
+  const box = document.getElementById("spot-list");
+  const counter = document.getElementById("spot-count");
+  if (!box) return;
+  box.innerHTML = SPOTS.map((s, i) => {
+    const done = answeredSet.has(i);
+    const mine = s.addedBy === "pilot";
+    const deletable = !!s.custom;
+    const del = deletable
+      ? `<button class="spot-del" data-del="${i}" title="Удалить раздачу"
+           style="flex:0 0 34px; border:1px solid #7f1d1d; background:#2a1520; color:#f87171;
+                  border-radius:9px; cursor:pointer; font-size:15px; line-height:1;">×</button>`
+      : "";
+    return `<div style="display:flex; gap:6px; align-items:stretch;">
+      <button class="spot-row${i === idx ? " current" : ""}" data-i="${i}" style="flex:1;">
+        <b>${i + 1}.</b>
+        <span>${s.id}${s.correct ? "" : " · без эталона"}</span>
+        <span style="color:var(--muted);">${s.street} · ${s.board} · ${s.hole} · ${s.position}</span>
+        <span style="font-size:10.5px; padding:1px 7px; border-radius:999px; border:1px solid ${mine ? "#2563eb" : "#4b5563"}; color:${mine ? "#93c5fd" : "#9ca3af"};">${mine ? "моя" : "тренер"}</span>
+        ${s.pairRole === "before" ? `<span class="pair-chip before">БЫЛО</span>` : (s.pairRole === "after" ? `<span class="pair-chip after">СТАЛО</span>` : "")}
+        ${done ? '<span style="margin-left:auto; color:#10b981; font-weight:700;">✓</span>' : ""}
+      </button>
+      ${del}
+    </div>`;
+  }).join("");
+
+  box.querySelectorAll(".spot-row").forEach(b => b.addEventListener("click", () => {
+    idx = Number(b.dataset.i);
+    selected = null;
+    answered = false;
+    render();
+  }));
+  box.querySelectorAll(".spot-del").forEach(b => b.addEventListener("click", (e) => {
+    e.stopPropagation();
+    deleteSpot(Number(b.dataset.del));
+  }));
+
+  if (counter) counter.textContent = `пройдено ${answeredSet.size} из ${SPOTS.length}`;
+}
+
+function deleteSpot(i) {
+  const s = SPOTS[i];
+  if (!s) return;
+  if (!s.custom) return alert("Это встроенная раздача — её удалить нельзя.");
+  if (!confirm(`Удалить раздачу ${s.id} (${s.street}, ${s.board})?`)) return;
+
+  state.custom = (state.custom || []).filter(x => !(x.id === s.id && x.street === s.street && x.board === s.board));
+  saveState();
+  cloudPush(true);
+  rebuildSpots();
+  answeredSet.clear();
+  (state.answered || []).forEach(k => answeredSet.add(Number(k)));
+  if (idx >= SPOTS.length) idx = Math.max(0, SPOTS.length - 1);
+  render();
+  updateAddCount();
+}
+
+function render() {
+  const app = document.getElementById("app");
+  if (idx >= SPOTS.length) {
+    app.innerHTML = `<div class="card-panel"><h2 style="margin-top:0;">Прототип пройден</h2>
+      <p>Решений: ${state.stats.answered} · цель названа: ${state.stats.goal} · план назван: ${state.stats.plan}</p>
+      <p class="score">Полная версия: споты из логов по кнопке, разбивка по улицам и ошибкам, синхронизация с Хабом.</p></div>`;
+    updateScore();
+    renderSpotList();
+    return;
+  }
+  const s = SPOTS[idx];
+  const isBefore = s.pairRole === "before";
+  const pairBadge = s.pairRole
+    ? `<span class="pair-badge ${isBefore ? "before" : "after"}">${isBefore ? "БЫЛО · разбор" : "СТАЛО · реши сам"}</span>`
+    : "";
+  app.innerHTML = `
+    <div class="card-panel">
+      <div style="display:flex; justify-content:space-between; color:var(--muted); font-size:12px; margin-bottom:8px;">
+        <span>${s.id} <span style="color:${s.addedBy === "pilot" ? "#93c5fd" : "#9ca3af"};">· ${s.addedBy === "pilot" ? "моя раздача" : "от тренера"}</span>${(s.villains && s.villains.length) ? ` <span style="color:#fca5a5;">· против ${s.villains.join(", ")}</span>` : ""}</span><span class="tag">${s.street}</span>
+      </div>
+      ${pairBadge}
+      ${tableHtml(s)}
+      <div class="hist">${s.hist}</div>
+
+      ${isBefore ? `
+      <div class="ref-solution">
+        <div class="ref-head">Решение: ${s.correct}</div>
+        <div class="ref-body">${s.goal || ""}</div>
+        ${s.note ? `<div class="ref-note">${s.note}</div>` : ""}
+        ${s.plan ? `<div class="ref-plan">План: ${s.plan}</div>` : ""}
+      </div>
+      <div class="btns"><button class="primary" id="next">Понятно, дальше →</button></div>
+      ` : `
+      <label>Что делаешь?</label>
+      <div class="opts" id="opts">
+        ${s.options.map(o => `<button class="opt" data-opt="${o}">${o}</button>`).join("")}
+      </div>
+
+      <label id="goalLabel">Что он сделает с моей ставкой</label>
+      <div id="goalNote" class="gnote" style="display:none;"></div>
+      <div id="goalBlock" class="gblock"></div>
+      <input type="text" id="goal" class="hidden-input" autocomplete="off">
+
+      <label id="planLabel">План на следующую улицу</label>
+      <div id="planNote" class="gnote" style="display:none;">План не нужен: фолд закрывает решение. Рука сбрасывается — следующей улицы для неё нет.</div>
+      <div id="planBlock" class="gblock"></div>
+      <input type="text" id="plan" class="hidden-input" autocomplete="off">
+
+      <label>Объяснение своими словами</label>
+      <textarea id="expl" rows="2" placeholder="почему так"></textarea>
+      <button class="plain" id="beat-btn" type="button" style="margin-top:6px;">🗺 Сетка: что меня бьёт</button>
+
+      <div class="btns">
+        <button class="primary" id="check">Проверить</button>
+        <button class="plain" id="next">Дальше →</button>
+      </div>
+      <div class="verdict" id="verdict"></div>`}
+    </div>
+  `;
+  if (isBefore) {
+    document.getElementById("next").addEventListener("click", () => {
+      idx++;
+      render();
+    });
+    return;
+  }
+  renderGoalBlock();
+  renderPlanBlock();
+  const beatBtn = document.getElementById("beat-btn");
+  if (beatBtn) beatBtn.addEventListener("click", openBeatGrid);
+
+  applySpotVisibility(null);
+
+  const tableEl = document.querySelector(".table-wrap");
+  if (tableEl) tableEl.addEventListener("click", e => {
+    const seat = e.target.closest(".seat");
+    if (!seat || !seat.dataset.pos) return;
+    openRangeModal(seat.dataset.pos, idx); /* spot-index-fix */
+  });
+
+  document.getElementById("opts").addEventListener("click", (e) => {
+    const b = e.target.closest(".opt");
+    if (!b || answered) return;
+    document.querySelectorAll(".opt").forEach(x => x.classList.remove("sel"));
+    b.classList.add("sel");
+    selected = b.dataset.opt;
+    applySpotVisibility(selected);
+  });
+  document.getElementById("check").addEventListener("click", check);
+  document.getElementById("next").addEventListener("click", () => { idx++; selected = null; answered = false; render(); });
+  updateScore();
+  renderSpotList();
+}
+
+function check() {
+  if (answered) return;
+  const s = SPOTS[idx];
+  const goal = document.getElementById("goal").value;
+  const plan = document.getElementById("plan").value;
+  const v = document.getElementById("verdict");
+
+  /* structuredVerdict: судим по выбранным рукам и ветвям плана */
+  const hasCorrect = !!(s.correct && s.correct.trim());
+  const nCall = goalState.call.on ? goalState.call.hands.length : 0;
+  const nFold = goalState.fold.on ? goalState.fold.hands.length : 0;
+  const nRaise = goalState.raise.on ? goalState.raise.hands.length : 0;
+  const totalHands = nCall + nFold + nRaise;
+
+  const userPurpose = (nCall && nFold) ? "value+denial"
+                    : nCall ? "value"
+                    : nFold ? "bluff"
+                    : nRaise ? "pressure" : "none";
+  const refPurpose = detectPurpose(s.goal || "");
+  const purposeMatch = (refPurpose === "none" || userPurpose === "none") ? null
+                     : (refPurpose === "value" ? nCall > 0 : (nFold > 0 || nRaise > 0));
+
+  /* refScore: совпадение разметки с эталоном (неразмеченные в эталоне — нейтральны) */
+  let refScore = null;
+  const ref = s.ref || null;
+  if (ref) {
+    const whereIs = (hand, lists) => {
+      for (const k of ["call", "fold", "raise"]) if ((lists[k] || []).includes(hand)) return k;
+      return null;
+    };
+    let matched = 0, wrongN = 0;
+    const mism = [];
+    const allMixed = new Set(Array.from([].concat(ref.mixed || [])));
+    ["call", "fold", "raise"].forEach(k => {
+      goalState[k].hands.forEach(h => {
+        const mine = k;
+        if (allMixed.has(h)) return;         // смешанная рука — не считаем (refMixed)
+        const refWhere = whereIs(h, ref);
+        if (!refWhere) return;               // в эталоне этой руки нет — не считаем
+        if (refWhere === mine) matched++;
+        else { wrongN++; mism.push({ h, mine, ref: refWhere }); }
+      });
+    });
+    const totalRef = matched + wrongN;
+    refScore = {
+      pct: totalRef ? Math.round(100 * matched / totalRef) : null,
+      matched, wrong: wrongN,
+      mismatches: mism.slice(0, 8)
+    };
+  }
+
+  const reqNow = spotRequirements(s, selected);
+  const actOk = hasCorrect ? (selected === s.correct) : null;
+  const gOk = reqNow.marking ? (totalHands > 0) : true;
+  const pOk = reqNow.plan ? !!(planState.ifCheck && planState.ifFacing) : true;
+
+  answered = true;
+  answeredSet.add(idx);
+  state.stats.answered++;
+  if (gOk) state.stats.goal++;
+  if (pOk) state.stats.plan++;
+
+  state.answers.push({
+    at: new Date().toISOString(),
+    hand: s.id,
+    street: s.street,
+    board: s.board,
+    hole: s.hole,
+    position: s.position,
+    action: selected || "",
+    hist: s.hist || "",
+    correct: s.correct || "",
+    actOk: actOk === null ? null : actOk,
+    goal: goal,
+    goalActions: JSON.parse(JSON.stringify(goalState)),
+    refScore: refScore,
+    planBranches: JSON.parse(JSON.stringify(planState)),
+    purpose: userPurpose,
+    purposeMatch: purposeMatch,
+    explanation: (document.getElementById("expl") ? document.getElementById("expl").value : ""),
+    pairRole: s.pairRole || "",
+    goalOk: gOk,
+    plan: plan,
+    planOk: pOk
+  });
+  if (state.answers.length > 300) state.answers = state.answers.slice(-300);
+
+  saveAnswered();
+
+  v.innerHTML = `
+    <div style="margin-bottom:10px;">
+      <span class="${actOk === null ? 'mid' : (actOk ? 'ok' : 'no')}">${actOk === null ? '⚠️ эталон не задан — действие не оцениваю' : (actOk ? '✅ действие верное' : '❌ действие: эталон — ' + s.correct)}</span>
+      <span style="color:var(--muted);"> · </span>
+      <span class="${gOk ? 'ok' : 'no'}">${reqNow.marking ? (gOk ? `✅ цель размечена: колл ${nCall} · фолд ${nFold} · рейз ${nRaise}` : '❌ цель не размечена — отметь руки в действиях') : '✅ разметка не требуется — ' + reqNow.markingWhy}</span>
+      ${purposeMatch === null ? "" : `<span class="${purposeMatch ? 'ok' : 'no'}">${purposeMatch ? '✅ совпало с эталоном' : '❌ не совпало с эталоном (' + (refPurpose === 'value' ? 'эталон: хочет колл' : 'эталон: хочет фолд') + ')'}</span>`}
+      ${refScore && refScore.pct !== null ? `<span class="${refScore.pct >= 70 ? 'ok' : (refScore.pct >= 50 ? 'mid' : 'no')}">· разметка ${refScore.pct}% (${refScore.matched} из ${refScore.matched + refScore.wrong})${(refScore.matched + refScore.wrong) < 15 ? " — мало рук, оценка условная" : ""}</span>` : ""}
+      ${refScore && s.ref && s.ref.note ? `<div style="margin-top:6px; font-size:12.5px; color:#93c5fd;">Эталон: ${s.ref.note}</div>` : ""}
+      ${refScore && refScore.mismatches.length ? `<div style="margin-top:6px; font-size:12.5px; color:var(--muted);">${refScore.mismatches.map(m => `«${m.h}» ты в ${({call:'колл',fold:'фолд',raise:'рейз'})[m.mine]}, эталон в ${({call:'колл',fold:'фолд',raise:'рейз'})[m.ref]}`).join(" · ")}</div>` : ""}
+      <span style="color:var(--muted);"> · </span>
+      <span class="${pOk ? 'ok' : 'mid'}">${reqNow.plan ? (pOk ? `✅ план: ${planState.ifCheck} / при агрессии — ${planState.ifFacing}` : `⚠️ план неполный: ${planState.ifCheck ? planState.ifCheck : 'нет решения по улице'}; ${planState.ifFacing ? 'при агрессии — ' + planState.ifFacing : 'нет реакции на агрессию'}`) : "✅ план не нужен — " + reqNow.planWhy}</span>
+    </div>
+    <div style="background:#18213a; border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:10px;">
+      <div style="margin-bottom:6px;"><b>Цель эталона:</b> ${s.goal}</div>
+      <div><b>План эталона:</b> ${s.plan}</div>
+    </div>
+    <div style="color:#cbd5e1; font-size:13px;">${s.note}</div>
+  `;
+  updateScore();
+  renderSpotList();
+  renderBreakdown();
+}
+
+function updateScore() {
+  const el = document.getElementById("score");
+  if (el) el.textContent = `Счёт: ${state.stats.answered} решений, цель названа ${state.stats.goal} раз, план ${state.stats.plan} раз.`;
+}
+
+/* ---------- список: сворачивание ---------- */
+const LIST_KEY = "trainerSpotsOpen";
+function applyListState(open) {
+  const list = document.getElementById("spot-list");
+  const arrow = document.getElementById("spot-arrow");
+  if (!list) return;
+  list.style.display = open ? "flex" : "none";
+  if (arrow) arrow.textContent = open ? "▾" : "▸";
+}
+function initListToggle() {
+  const toggle = document.getElementById("spot-list-toggle");
+  if (!toggle) return;
+  let open = true;
+  try { open = localStorage.getItem(LIST_KEY) !== "0"; } catch (e) {}
+  applyListState(open);
+  toggle.addEventListener("click", () => {
+    const isOpen = document.getElementById("spot-list").style.display !== "none";
+    applyListState(!isOpen);
+    try { localStorage.setItem(LIST_KEY, !isOpen ? "1" : "0"); } catch (e) {}
+  });
+}
+
+/* ---------- синхронизация: кнопки ---------- */
+function initSync() {
+  const toggle = document.getElementById("sync-toggle");
+  const body = document.getElementById("sync-body");
+  const arrow = document.getElementById("sync-arrow");
+  const cfg = syncCfg();
+  if (cfg) {
+    document.getElementById("sync-bin").value = cfg.binId || "";
+    document.getElementById("sync-key").value = cfg.apiKey || "";
+  }
+  if (toggle) toggle.addEventListener("click", () => {
+    const hidden = body.classList.contains("hidden");
+    body.classList.toggle("hidden", !hidden);
+    if (arrow) arrow.textContent = hidden ? "▾" : "▸";
+  });
+
+  document.getElementById("sync-connect").addEventListener("click", async () => {
+    const binId = document.getElementById("sync-bin").value.trim();
+    const apiKey = document.getElementById("sync-key").value.trim();
+    if (!binId || !apiKey) return alert("Заполни Bin ID и ключ");
+    localStorage.setItem(SYNC_KEY, JSON.stringify({ binId, apiKey }));
+    updateSyncUI();
+    const pulled = await cloudPull(true);
+    if (!pulled) cloudPush(true);
+    alert("Подключено");
+  });
+
+  document.getElementById("sync-pull").addEventListener("click", () => {
+    if (confirm("Загрузить из облака? Локальный прогресс будет заменён.")) cloudPull(false);
+  });
+
+  document.getElementById("sync-push").addEventListener("click", () => { cloudPush(true); alert("Отправлено в облако"); });
+
+  const topPull = document.getElementById("top-pull");
+  const topPush = document.getElementById("top-push");
+  if (topPull) topPull.addEventListener("click", () => {
+    if (!syncCfg()) { alert("Сначала подключи синхронизацию: Bin ID и ключ ниже."); return; }
+    cloudPull(false);
+  });
+  if (topPush) topPush.addEventListener("click", () => {
+    if (!syncCfg()) { alert("Сначала подключи синхронизацию: Bin ID и ключ ниже."); return; }
+    cloudPush(true);
+    alert("Отправлено в облако");
+  });
+
+  document.getElementById("sync-off").addEventListener("click", () => {
+    if (!confirm("Отключить синхронизацию?")) return;
+    localStorage.removeItem(SYNC_KEY);
+    updateSyncUI();
+  });
+}
+
+/* ---------- установка как приложение ---------- */
+let installEvent = null;
+function initInstall() {
+  const btn = document.getElementById("install-btn");
+  window.addEventListener("beforeinstallprompt", e => {
+    e.preventDefault();
+    installEvent = e;
+    btn.classList.remove("hidden");
+  });
+  btn.addEventListener("click", async () => {
+    if (!installEvent) return;
+    installEvent.prompt();
+    await installEvent.userChoice;
+    installEvent = null;
+    btn.classList.add("hidden");
+  });
+  window.addEventListener("appinstalled", () => btn.classList.add("hidden"));
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
+
+function rebuildSpots() {
+  BUILTIN_SPOTS.forEach(s => { if (!s.addedBy) s.addedBy = "coach"; });
+  (state.custom || []).forEach(s => { if (!s.addedBy) s.addedBy = "coach"; });
+  SPOTS = BUILTIN_SPOTS.concat(state.custom || []);
+}
+
+function bootQuiz() {
+  goalState = { call: { on: false, hands: [] }, fold: { on: false, hands: [] }, raise: { on: false, hands: [] } };
+  planState = { ifCheck: "", ifFacing: "", cards: [] };
+  rebuildSpots();
+  idx = 0; selected = null; answered = false;
+  answeredSet.clear();
+  (state.answered || []).forEach(i => answeredSet.add(Number(i)));
+  render();
+  updateScore();
+}
+
+document.getElementById("restart").addEventListener("click", () => {
+  if (!confirm("Сбросить прогресс тренажёра?")) return;
+  answeredSet.clear();
+  state.answered = [];
+  state.stats = { answered: 0, goal: 0, plan: 0 };
+  state.answers = [];
+  saveState();
+  cloudPush(true);
+  bootQuiz();
+  renderBreakdown();
+});
+
+
+/* ---------- добавление раздачи из текста лога ---------- */
+const POS6 = ["SB", "BB", "UTG", "MP", "CO", "BTN"];
+const POS5 = ["SB", "BB", "UTG", "CO", "BTN"];
+const POS4 = ["SB", "BB", "CO", "BTN"];
+const POS3 = ["SB", "BB", "BTN"];
+const POS2 = ["SB", "BB"];
+
+let parsedSpot = null;
+
+/* detectPreflopMode: как соперник вошёл в банк */
+function detectPreflopMode(text) {
+  const pre = String(text || "").split(/\*\*\* FLOP \*\*\*/)[0] || "";
+  const lines = pre.split(/\r?\n/);
+  let raises = [];                 // {who, amount}
+  let limps = [];                  // кто коллил по блайнду
+  let sawRaise = false;
+
+  for (const line of lines) {
+    const m = line.match(/^(\w+): (raises|calls) \$([\d.]+)(?: to \$([\d.]+))?/);
+    if (!m) continue;
+    const who = m[1], act = m[2], amt = parseFloat(m[3] || "0"), to = parseFloat(m[4] || m[3] || "0");
+    if (act === "raises") {
+      raises.push({ who, to });
+      sawRaise = true;
+    } else if (!sawRaise && amt <= 0.03) {
+      limps.push(who);
+    }
+  }
+
+  const villainRaise = raises.find(r => r.who !== "Hero");
+  const heroRaise = raises.find(r => r.who === "Hero");
+
+  if (limps.length && !raises.length) return "limp";
+  if (!villainRaise) return heroRaise ? "call" : "limp";
+  // кто рейзнул первым
+  const firstRaise = raises[0];
+  if (firstRaise.who === "Hero") {
+    // герой открыл, соперник мог 3-бетнуть
+    const villainReRaise = raises.slice(1).find(r => r.who !== "Hero");
+    return villainReRaise ? "3bet" : "call";
+  }
+  return "rfi";   // соперник открыл, герой ответил
+}
+
+function describeActJs(kind, rest) {
+  if (kind === "folds") return "фолд";
+  if (kind === "checks") return "чек";
+  if (kind === "calls") {
+    const a = rest.match(/\$([\d.]+)/);
+    if (!a) return "колл";
+    const v = a[1];
+    return "колл $" + v + (parseFloat(v) <= 0.02 ? " (лимп)" : "");
+  }
+  if (kind === "bets") {
+    const a = rest.match(/\$([\d.]+)/);
+    return a ? "бет $" + a[1] : "бет";
+  }
+  const to = rest.match(/to \$([\d.]+)/);
+  const amt = rest.match(/\$([\d.]+)/);
+  if (rest.includes("all-in")) return to ? "олл-ин до $" + to[1] : "олл-ин";
+  return to ? "рейз до $" + to[1] : (amt ? "рейз $" + amt[1] : "рейз");
+}
+
+function joinActs(acts) {
+  return acts.map(a => a.who + " — " + a.what).join("; ");
+}
+
+function renderHistory(streets, cur) {
+  const out = [];
+  streets.forEach(st => {
+    if (!st.acts.length) return;
+    out.push(st.ru === "Префлоп" ? "Префлоп: " + joinActs(st.acts)
+                                 : st.ru + " " + st.cards + ": " + joinActs(st.acts));
+  });
+  if (cur) {
+    const head = cur.ru + (cur.cards ? " " + cur.cards : "") + ": ";
+    out.push(head + (cur.acts.length ? joinActs(cur.acts) + ". " : "") + "Твой ход.");
+  }
+  return out.join("\n");
+}
+
+function parseHandText(text) {
+  const idm = text.match(/Poker Hand #(\w+)/);
+  if (!idm) return null;
+  const id = idm[1];
+
+  const holeM = text.match(/Dealt to Hero \[([^\]]+)\]/);
+  const hole = holeM ? holeM[1].trim() : "";
+
+  const seats = [...text.matchAll(/Seat (\d+): (\w+) \(\$[\d.]+ in chips\)/g)]
+    .map(m => ({ n: +m[1], name: m[2] }));
+  const btnM = text.match(/Seat #(\d+) is the button/);
+
+  let position = "";
+  const labels = {};
+  if (seats.length && btnM) {
+    const btn = +btnM[1];
+    const maxSeat = Math.max(...seats.map(x => x.n));
+    const order = [];
+    for (let k = 1; k <= maxSeat; k++) {
+      const n = ((btn - 1 + k) % maxSeat) + 1;
+      const seat = seats.find(x => x.n === n);
+      if (seat) order.push(seat);
+    }
+    const labelsArr = { 6: POS6, 5: POS5, 4: POS4, 3: POS3, 2: POS2 }[order.length] || order.map((_, i) => "P" + i);
+    order.forEach((seat, i) => {
+      const pos = labelsArr[i] || "";
+      labels[seat.name] = seat.name === "Hero" ? "ты" : (pos || seat.name.slice(0, 5));
+    });
+    const hi = order.findIndex(x => x.name === "Hero");
+    position = hi >= 0 ? labelsArr[hi] : "";
+  }
+
+  const stackM = text.match(/Seat \d+: Hero \(\$([\d.]+) in chips\)/);
+  const stack = stackM ? +stackM[1] : 0;
+
+  const RU = { FLOP: "Флоп", TURN: "Тёрн", RIVER: "Ривер" };
+  const streets = [];
+  let cur = { ru: "Префлоп", cards: "", acts: [] };
+  let board = "";
+  const boards = {};
+  const decisions = [];
+  const committed = {};
+
+  for (const line of text.split(/\r?\n/)) {
+    const sm = line.match(/^\*\*\* (?:FIRST |SECOND )?(FLOP|TURN|RIVER|SHOWDOWN|SUMMARY) \*\*\*(.*)$/);
+    if (sm) {
+      if (cur.acts.length) streets.push(cur);
+      if (sm[1] === "SHOWDOWN" || sm[1] === "SUMMARY") { cur = null; break; }
+      const brackets = [...sm[2].matchAll(/\[([^\]]*)\]/g)].map(x => x[1].trim());
+      const cards = brackets.join(" ").split(/\s+/).filter(Boolean);
+      cur = {
+        ru: RU[sm[1]],
+        cards: sm[1] === "FLOP" ? cards.slice(0, 3).join(" ") : (cards[cards.length - 1] || ""),
+        acts: []
+      };
+      boards[sm[1]] = brackets.join(" ").trim();
+      board = boards[sm[1]];
+      continue;
+    }
+    if (!cur) continue;
+
+    const blind = line.match(/^(\w+): posts (?:small|big) blind \$([\d.]+)/);
+    const bet = line.match(/^(\w+): bets \$([\d.]+)/);
+    const raise = line.match(/^(\w+): raises \$([\d.]+) to \$([\d.]+)/);
+    const call = line.match(/^(\w+): calls \$([\d.]+)/);
+    if (blind) committed[blind[1]] = (committed[blind[1]] || 0) + +blind[2];
+    else if (bet) committed[bet[1]] = (committed[bet[1]] || 0) + +bet[2];
+    else if (raise) committed[raise[1]] = +raise[3];
+    else if (call) committed[call[1]] = (committed[call[1]] || 0) + +call[2];
+
+    const heroAct = line.match(/^Hero: (checks|bets|calls|raises|folds)(.*)$/);
+    const anyAct = line.match(/^(\w+): (folds|checks|calls|bets|raises)(.*)$/);
+
+    if (heroAct && cur.ru !== "Префлоп") {
+      decisions.push({
+        street: Object.keys(RU).find(k => RU[k] === cur.ru) || "FLOP",
+        board: board,
+        pot: +Object.values(committed).reduce((a, b) => a + b, 0).toFixed(2),
+        action: heroAct[1],
+        history: renderHistory(streets, cur)
+      });
+    } else if (anyAct) {
+      cur.acts.push({
+        who: labels[anyAct[1]] || anyAct[1],
+        what: describeActJs(anyAct[2], anyAct[3] || "")
+      });
+    }
+  }
+
+  const preText = (text.split(/\*\*\* FLOP \*\*\*/)[0] || "");
+  const foldedPre = new Set([...preText.matchAll(/^(\w+): folds/gm)].map(m => m[1]));
+  const inPre = new Set([...preText.matchAll(/^(\w+): (?:calls|raises|bets) \$/gm)].map(m => m[1]));
+  const villains = [...inPre]
+    .filter(n => n !== "Hero" && !foldedPre.has(n))
+    .map(n => {
+      const lab = labels[n] || "";
+      return lab === "ты" ? "" : lab;
+    })
+    .filter(Boolean);
+
+  return { id, hole, position, stack, decisions, boards, villains, preflopMode: detectPreflopMode(text) };
+}
+
+function streetRu(en) { return { FLOP: "Флоп", TURN: "Тёрн", RIVER: "Ривер" }[en] || "Флоп"; }
+
+function initAddPanel() {
+  const toggle = document.getElementById("add-toggle");
+  const body = document.getElementById("add-body");
+  const arrow = document.getElementById("add-arrow");
+  if (!toggle) return;
+
+  toggle.addEventListener("click", () => {
+    const hidden = body.classList.contains("hidden");
+    body.classList.toggle("hidden", !hidden);
+    arrow.textContent = hidden ? "▾" : "▸";
+  });
+
+  document.getElementById("add-parse").addEventListener("click", () => {
+    const text = document.getElementById("add-text").value;
+    const res = parseHandText(text);
+    if (!res || !res.hole) return alert("Не нашёл раздачу. Нужен текст лога GG с «Dealt to Hero».");
+    if (!res.decisions.length) return alert("В этой раздаче нет постфлоп-решений Hero.");
+
+    const d = res.decisions[0];
+    parsedSpot = {
+      preflopMode: res.preflopMode,
+      id: res.id,
+      hole: res.hole,
+      position: res.position,
+      stack: res.stack,
+      board: d.board,
+      street: streetRu(d.street),
+      pot: d.pot,
+      hist: d.history,
+      villains: res.villains || []
+    };
+
+    document.getElementById("add-found").textContent =
+      `${res.id} · ${res.hole} · ${res.position} · решений в раздаче: ${res.decisions.length} (беру первое)`;
+    document.getElementById("add-street").value = parsedSpot.street;
+    document.getElementById("add-pot").value = parsedSpot.pot.toFixed(2);
+    document.getElementById("add-form").classList.remove("hidden");
+    document.getElementById("add-msg").textContent = "";
+  });
+
+  document.getElementById("add-cancel").addEventListener("click", () => {
+    document.getElementById("add-form").classList.add("hidden");
+    parsedSpot = null;
+  });
+
+  document.getElementById("add-save").addEventListener("click", () => {
+    if (!parsedSpot) return;
+    const options = document.getElementById("add-options").value.split(",").map(x => x.trim()).filter(Boolean);
+    let correct = document.getElementById("add-correct").value.trim();
+    if (!options.length) return alert("Нужен хотя бы один вариант действия");
+    if (correct && !options.includes(correct)) options.push(correct);
+
+    const spot = {
+      id: parsedSpot.id,
+      street: document.getElementById("add-street").value,
+      board: parsedSpot.board,
+      hole: parsedSpot.hole,
+      position: parsedSpot.position,
+      pot: parseFloat(document.getElementById("add-pot").value) || parsedSpot.pot,
+      stack: parsedSpot.stack,
+      hist: parsedSpot.hist,
+      villains: parsedSpot.villains || [],
+      options,
+      correct,
+      goal: document.getElementById("add-goal").value.trim(),
+      plan: document.getElementById("add-plan").value.trim(),
+      note: document.getElementById("add-note").value.trim(),
+      custom: true,
+      addedBy: "pilot"
+    };
+
+    state.custom = (state.custom || []).filter(x => !(x.id === spot.id && x.street === spot.street));
+    state.custom.push(spot);
+    saveState();
+    cloudPush(true);
+
+    SPOTS = BUILTIN_SPOTS.concat(state.custom);
+    renderSpotList();
+    document.getElementById("add-form").classList.add("hidden");
+    document.getElementById("add-text").value = "";
+    document.getElementById("add-msg").textContent = "Раздача добавлена в тренажёр и отправлена в облако.";
+    updateAddCount();
+  });
+}
+
+function updateAddCount() {
+  const el = document.getElementById("add-count");
+  if (!el) return;
+  const n = (state.custom || []).length;
+  el.textContent = n ? `моих: ${n}` : "";
+}
+
+
+
+/* ---------- цель из спектра соперника + план по ветвям ---------- */
+/* behaviourLabels: действия — это его поступки, не мои желания */
+const GOAL_ACTIONS = [
+  { key: "call", title: "Заколлит" },
+  { key: "fold", title: "Сбросит" },
+  { key: "raise", title: "Ответит рейзом" }
+];
+let goalState = { call: { on: false, hands: [] }, fold: { on: false, hands: [] }, raise: { on: false, hands: [] } };
+let planState = { ifCheck: "", ifFacing: "", cards: [] };
+
+
+const SUIT_MAP = { c: "♣", d: "♦", h: "♥", s: "♠" };
+const SUIT_CLASS = { c: "s-c", d: "s-d", h: "s-h", s: "s-s" };
+
+/* suitHtml: "3c 4s Qd" -> карты с цветными мастями */
+function suitHtml(text) {
+  return String(text || "").split(/\s+/).filter(Boolean).map(card => {
+    const m = card.match(/^([2-9TJQKA])([cdhs])$/i);
+    if (!m) return card;
+    const suit = m[2].toLowerCase();
+    return `<span class="${SUIT_CLASS[suit]}">${m[1].toUpperCase()}${SUIT_MAP[suit]}</span>`;
+  }).join(" ");
+}
+
+function handsOfOthers(key) {
+  const set = new Set();
+  GOAL_ACTIONS.forEach(a => {
+    if (a.key !== key) goalState[a.key].hands.forEach(h => set.add(h));
+  });
+  return set;
+}
+
+/* LIMP_RANGE: с чем обычно входят лимпом (без рук, которые рейзят) */
+const LIMP_RANGE_TEXT = "22-JJ, A2s-AJs, KTs-KQs, QTs-QJs, JTs, T9s, 98s, 87s, 76s, 65s, 54s, ATo-AJo, KTo-KJo, QTo-QJo, JTo, A2o-A9o, K9o, Q9o, J9o, T9o";
+let LIMP_RANGE = null;
+
+function limpRange() {
+  if (!LIMP_RANGE) LIMP_RANGE = Array.from(expandRange(LIMP_RANGE_TEXT));
+  return LIMP_RANGE;
+}
+
+function preflopModeOf(spot) {
+  if (spot.preflopMode) return spot.preflopMode;
+  return /лимп/i.test(spot.hist || "") ? "limp" : "rfi";
+}
+
+/* spotRequirements: единственное место, где решается, что спрашивать в споте */
+function spotRequirements(spot, selected) {
+  const street = spot.street || "";
+  const correct = spot.correct || "";
+  const act = selected || "";
+
+  /* markingOnlyWhenBetting: разметка осмысленна только для ставки или рейза */
+  const heroBetsHere = /^(бет|рейз)/i.test(correct.trim());
+  const chosenIsFold = /фолд/i.test(act);
+  const markingOff = spot.marking === false || !heroBetsHere;
+  const isRiver = street === "Ривер";
+  const planNeeded = !(isRiver || chosenIsFold || (!act && /^фолд/i.test(correct.trim())));
+
+  let markingWhy = "";
+  if (spot.marking === false) markingWhy = "этот спот — про ответ на ставку";
+  else if (!heroBetsHere) markingWhy = "верное действие — " + correct.toLowerCase() + ", значит ставки нет и размечать нечего";
+
+  let planWhy = "";
+  if (isRiver) planWhy = "это ривер, следующей улицы нет";
+  else if (chosenIsFold) planWhy = "фолд закрывает раздачу";
+
+  return { marking: !markingOff, plan: planNeeded, markingWhy: markingWhy, planWhy: planWhy };
+}
+
+function isLimpPot(spot) {
+  const mode = preflopModeOf(spot);
+  return mode === "limp" || mode === "call";
+}
+
+function freeModeNote(spot) {
+  const mode = preflopModeOf(spot);
+  if (mode === "limp") return { title: "лимп-пот", text: "Он вошёл лимпом — диапазона открытия нет, сужать нечего." };
+  if (mode === "call") return { title: "он вошёл коллом", text: "Он заколлировал оупен — диапазон не открытия, а колла: сужать его по чарту нельзя." };
+  return { title: "без диапазона", text: "Диапазона для сужения здесь нет." };
+}
+
+/* baseRangeForSpot: с чем он реально доходит до флопа в этой линии */
+const LIMP_BASE_TEXT = "22-99, A2s-AJs, K9s-KQs, Q9s-QJs, J8s-JTs, T8s-T9s, 98s, 87s, 76s, 65s, 54s, 43s, 32s, A2o-AJo, K9o-KQo, Q9o-QJo, J8o-JTo, T8o-T9o, 98o, 87o, 76o, 65o, 54o";
+let LIMP_BASE = null;
+
+function limpBase() {
+  if (!LIMP_BASE) LIMP_BASE = Array.from(expandRange(LIMP_BASE_TEXT));
+  return LIMP_BASE;
+}
+
+/* диапазон колла: его оупен минус то, что он 3-бетил бы */
+function callBase(spot, pos) {
+  const hero = (spot.position === "EP" ? "UTG" : spot.position) || "";
+  const open = RANGES_PREFLOP.rfi[pos] ? Array.from(expandRange(RANGES_PREFLOP.rfi[pos])) : [];
+  const three = new Set();
+  const ip = RANGES_PREFLOP["3bet_ip"][pos + " vs " + hero];
+  const oop = RANGES_PREFLOP["3bet_oop"][pos + " vs " + hero];
+  if (ip) Array.from(expandRange(ip)).forEach(h => three.add(h));
+  if (oop) Array.from(expandRange(oop)).forEach(h => three.add(h));
+  return open.filter(h => !three.has(h));
+}
+
+function baseRangeForSpot(spot, pos) {
+  const mode = preflopModeOf(spot);
+  if (mode === "limp") return limpBase();
+  if (mode === "call") {
+    const base = callBase(spot, pos);
+    return base.length ? base : limpBase();
+  }
+  return null;
+}
+
+function hisRangeForSpot(spot) {
+  const villain = (spot.villains && spot.villains[0]) || "";
+  const saved = (state.narrowed || []).filter(n =>
+    n.hand === spot.id && (!villain || n.villain === villain) && (n.kept || []).length
+  ).pop();
+  if (saved) return { hands: saved.kept, combos: saved.leftCombos, note: "по этой линии" };
+
+  /* baseRange: если сужать нечего — берём базовый диапазон линии */
+  const base = baseRangeForSpot(spot, villain);
+  if (base && base.length) {
+    const dead = boardDead(spot.board || "");
+    const combos = base.reduce((sum, h) => sum + handCombos(h, dead), 0);
+    const mode = preflopModeOf(spot);
+    return {
+      hands: base,
+      combos: combos,
+      note: mode === "limp" ? "диапазон лимпа, без сужения" : "диапазон колла, без сужения",
+      preset: true
+    };
+  }
+  return null;
+}
+
+function goalCellHand(i, j) {
+  const r1 = RANKS13[i], r2 = RANKS13[j];
+  if (i === j) return r1 + r1;
+  if (i < j) return r1 + r2 + "s";
+  return r2 + r1 + "o";
+}
+
+function composeGoal() {
+  const parts = [];
+  GOAL_ACTIONS.forEach(a => {
+    const st = goalState[a.key];
+    if (st.on && st.hands.length) parts.push(a.title.toLowerCase() + " от " + st.hands.join(", "));
+  });
+  return parts.join("; ");
+}
+
+/* planByPos: кто действует первым на следующей улице */
+const POSTFLOP_ORDER = ["SB", "BB", "UTG", "MP", "CO", "BTN"];
+
+function heroActsLast(spot) {
+  const hero = (spot.position === "EP" ? "UTG" : spot.position) || "";
+  const villain = ((spot.villains && spot.villains[0]) || "").replace("EP", "UTG");
+  const hi = POSTFLOP_ORDER.indexOf(hero);
+  const vi = POSTFLOP_ORDER.indexOf(villain);
+  if (hi < 0 || vi < 0) return true;   // по умолчанию считаем, что герой в позиции
+  return hi > vi;
+}
+
+function composePlan() {
+  const parts = [];
+  if (planState.ifCheck) parts.push("следующая улица: " + planState.ifCheck);
+  if (planState.ifFacing) parts.push("при агрессии — " + planState.ifFacing);
+  if (planState.cards.length) parts.push("карта меняет план: " + planState.cards.join(", "));
+  return parts.join("; ");
+}
+
+function paintGrid(grid, key) {
+  let painting = null;
+  const apply = (hand, on) => {
+    const arr = goalState[key].hands;
+    const k = arr.indexOf(hand);
+    if (on && k < 0) {
+      arr.push(hand);
+      GOAL_ACTIONS.forEach(a => {
+        if (a.key === key) return;
+        const other = goalState[a.key].hands;
+        const oi = other.indexOf(hand);
+        if (oi >= 0) other.splice(oi, 1);
+      });
+    }
+    if (!on && k >= 0) arr.splice(k, 1);
+  };
+  /* paintLight: во время протяжки меняем только класс клетки */
+  let dirty = false;
+  grid.addEventListener("pointerdown", (e) => {
+    const c = e.target.closest(".g-cell");
+    if (!c || c.classList.contains("blocked") || c.classList.contains("taken")) return;
+    goalState[key].on = true;
+    painting = !goalState[key].hands.includes(c.dataset.h);
+    apply(c.dataset.h, painting);
+    c.classList.toggle("sel", painting);
+    c.classList.toggle("his", !painting);
+    dirty = true;
+    e.preventDefault();
+  });
+  grid.addEventListener("pointermove", (e) => {
+    if (painting === null) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const c = el && el.closest ? el.closest(".g-cell") : null;
+    if (!c || c.classList.contains("blocked") || c.classList.contains("taken")) return;
+    if (goalState[key].hands.includes(c.dataset.h) !== painting) {
+      apply(c.dataset.h, painting);
+      c.classList.toggle("sel", painting);
+      c.classList.toggle("his", !painting);
+      dirty = true;
+      e.preventDefault();
+    }
+  });
+  const finish = () => {
+    if (dirty) { dirty = false; renderGoalBlock(); }
+  };
+  grid.addEventListener("pointerup", finish);
+  grid.addEventListener("pointercancel", finish);
+  grid.addEventListener("pointerleave", finish);
+  if (!window.paintWindowBound) {
+    window.paintWindowBound = true; /* paintWindowBound */
+    window.addEventListener("pointerup", () => { window.paintActive = false; if (window.paintClear) window.paintClear(); });
+    window.addEventListener("pointercancel", () => { window.paintActive = false; if (window.paintClear) window.paintClear(); });
+  }
+  window.paintClear = () => { painting = null; };
+}
+
+function renderGoalBlock() {
+  const box = document.getElementById("goalBlock");
+  if (!box) return;
+  const spot = SPOTS[idx] || {};
+  const his = hisRangeForSpot(spot);
+
+  if (spot.marking === false) { /* markingOff: спот про ответ на ставку */
+    box.innerHTML = `<div class="gnote">В этой раздаче ты отвечаешь на его ставку. Разметку не делаем — оцениваем действие и план: что он ставит и с чем это бьётся.</div>`;
+    const g0 = document.getElementById("goal");
+    if (g0) g0.value = "";
+    return;
+  }
+
+  if (!his) {
+    box.innerHTML = `<div class="gnote">Сначала сузь его спектр — ткни в позицию за столом и сними руки. Пока спектр не сужен, цель отмечать не из чего.
+      <br><span style="color:var(--muted);">Если сужения нет по делу (он лимпнул или заколлировал) — сбрось требование кнопкой ниже, если она есть, или скажи тренеру.</span></div>`;
+    const g = document.getElementById("goal");
+    if (g) g.value = "";
+    return;
+  }
+
+  const dead = boardDead(spot.board || "");
+  const heroPos = spot.position || "";
+  const villain = (spot.villains && spot.villains[0]) || "соперник";
+  const boardTxt = spot.board || "";
+  const headInfo = `<div class="gnote" style="margin-bottom:8px;">Отмечай его руки по тому, <b>что он сделает</b>: эти заколлит, эти сбросит, эти ответит рейзом. Не то, что ты хотел бы, а его поведение.</div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; font-size:12.5px;">
+      <span style="background:#0f172a; border:1px solid var(--line); border-radius:999px; padding:3px 9px;">ты ${heroPos}</span>
+      <span style="background:#3b2a63; border:1px solid #6d28d9; border-radius:999px; padding:3px 9px; color:#ddd6fe;">он ${villain}</span>
+      <span class="board-pill" style="border:1px solid #cbd5e1; border-radius:999px; padding:3px 9px; letter-spacing:.5px; font-weight:600;">${suitHtml(boardTxt)}</span>
+    </div>`;
+
+  box.innerHTML = headInfo + GOAL_ACTIONS.map(a => {
+    const st = goalState[a.key];
+    const others = handsOfOthers(a.key);
+    const free = !!his.free;
+    const cells = [];
+    for (let i = 0; i < 13; i++) for (let j = 0; j < 13; j++) {
+      const h = goalCellHand(i, j);
+      const inHis = free ? true : his.hands.includes(h);
+      const sel = st.hands.includes(h);
+      const taken = others.has(h);
+      const cls = !inHis ? "blocked" : (sel ? "sel" : (taken ? "taken" : "his"));
+      cells.push(`<div class="g-cell ${cls}" data-h="${h}">${h}</div>`);
+    }
+    return `<div class="act-box2 ${st.on ? "on" : ""}" data-key="${a.key}">
+      <div class="act-head2">
+        <div class="act-chk">${st.on ? "✓" : ""}</div>
+        <div class="act-name">${a.title}</div>
+        <div class="act-num">${st.hands.length ? st.hands.length + " рук" : "—"}</div>
+      </div>
+      <div class="act-body2">
+        ${headInfo}
+        <div class="g-grid" data-grid="${a.key}">${cells.join("")}</div>
+        ${st.hands.length ? `<div class="g-chips">${st.hands.map(h => `<div class="g-chip"><b>${h}</b></div>`).join("")}</div>` : ""}
+      </div>
+    </div>`;
+  }).join("") +
+  (!his.free && his.combos !== undefined ? `<div class="gnote" style="margin-top:4px;"><a href="#" id="goal-clear" style="color:#93c5fd;">сбросить сохранённое сужение</a></div>` : "") +
+  `<div class="gnote">В его спектре: ${his.hands.length} рук · ${his.combos} комбо (${his.note}). Разложено: колл ${goalState.call.hands.length} · фолд ${goalState.fold.hands.length} · рейз ${goalState.raise.hands.length}.</div>` +
+  (his.preset ? `<div class="gnote" style="color:#93c5fd;">Сужение не нужно — это базовая линия. Хочешь изменить: ткни в позицию за столом и сохрани свой вариант.</div>` : "");
+
+  box.querySelectorAll(".act-head2").forEach(h => {
+    h.addEventListener("click", () => {
+      const key = h.parentElement.dataset.key;
+      goalState[key].on = !goalState[key].on;
+      renderGoalBlock();
+    });
+  });
+  box.querySelectorAll(".g-grid").forEach(g => paintGrid(g, g.dataset.grid));
+
+  const clearLink = document.getElementById("goal-clear");
+  if (clearLink) {
+    clearLink.addEventListener("click", (e) => {
+      e.preventDefault();
+      const n = clearNarrowing();
+      if (n) renderGoalBlock();
+    });
+  }
+
+  const gInput = document.getElementById("goal");
+  if (gInput) gInput.value = composeGoal();
+}
+
+/* applySpotVisibility: что показывать в споте — решается в одном месте */
+function applySpotVisibility(selected) {
+  const spot = SPOTS[idx] || {};
+  const req = spotRequirements(spot, selected);
+
+  const planLbl = document.getElementById("planLabel");
+  const planBlk = document.getElementById("planBlock");
+  const planNt = document.getElementById("planNote");
+  const goalLbl = document.getElementById("goalLabel");
+  const goalBlk = document.getElementById("goalBlock");
+  const goalNt = document.getElementById("goalNote");
+
+  if (planLbl) planLbl.style.display = req.plan ? "block" : "none";
+  if (planBlk) planBlk.style.display = req.plan ? "block" : "none";
+  if (planNt) {
+    planNt.textContent = req.plan ? "" : "План не нужен: " + req.planWhy + ". Решение закрывает раздачу.";
+    planNt.style.display = req.plan ? "none" : "block";
+  }
+  if (goalLbl) goalLbl.style.display = req.marking ? "block" : "none";
+  if (goalBlk) goalBlk.style.display = req.marking ? "block" : "none";
+  if (goalNt) {
+    goalNt.textContent = req.marking ? "" : "Разметка не нужна: " + req.markingWhy + ". Оцениваем действие и план.";
+    goalNt.style.display = req.marking ? "none" : "block";
+  }
+
+  if (req.plan) renderPlanBlock();
+  return req;
+}
+
+function renderPlanBlock() {
+  const box = document.getElementById("planBlock");
+  if (!box) return;
+  const spot = SPOTS[idx] || {};
+  /* planLabelsV2: подписи зависят и от позиции, и от типа решения */
+  const ip = heroActsLast(spot);
+  const heroBets = /^(бет|рейз)/i.test((spot.correct || "").trim());
+  let label1, label2;
+  if (ip) {
+    label1 = "Если он чекнет";
+    label2 = "Если он поставит";
+  } else if (heroBets) {
+    label1 = "Моя ставка на следующей улице";
+    label2 = "Если он ответит ставкой или рейзом";
+  } else {
+    label1 = "Если я чекну";
+    label2 = "Если он поставит";
+  }
+
+  const branch = (title, key, opts, multi) => `
+    <div class="branchlbl">${title}</div>
+    <div class="plrow" data-branch="${key}">
+      ${opts.map(o => `<div class="plopt ${(multi ? planState[key].includes(o) : planState[key] === o) ? "on" : ""}" data-v="${o}">${o}</div>`).join("")}
+    </div>`;
+  box.innerHTML =
+    branch(label1, "ifCheck", ["Бет 2/3", "Бет 1/2", "Чек"], false) +
+    branch(label2, "ifFacing", ["Колл", "Фолд", "Рейз"], false) +
+    branch("Карта меняет план", "cards", ["флеш-карта", "оверкарта", "спарка", "стрит-карта"], true);
+
+  box.querySelectorAll(".plrow").forEach(row => {
+    const key = row.dataset.branch;
+    row.addEventListener("click", (e) => {
+      const opt = e.target.closest(".plopt");
+      if (!opt) return;
+      const v = opt.dataset.v;
+      if (key === "cards") {
+        const i = planState.cards.indexOf(v);
+        if (i >= 0) planState.cards.splice(i, 1); else planState.cards.push(v);
+      } else {
+        planState[key] = planState[key] === v ? "" : v;
+      }
+      renderPlanBlock();
+    });
+  });
+
+  const pInput = document.getElementById("plan");
+  if (pInput) pInput.value = composePlan();
+}
+
+/* ---------- разбор: ошибки по улицам и типам ---------- */
+function computeBreakdown(answers) {
+  const streets = { "Флоп": { n: 0, act: 0, goal: 0, plan: 0 }, "Тёрн": { n: 0, act: 0, goal: 0, plan: 0 }, "Ривер": { n: 0, act: 0, goal: 0, plan: 0 } };
+  answers.forEach(a => {
+    const st = streets[a.street] || (streets[a.street] = { n: 0, act: 0, goal: 0, plan: 0 });
+    st.n++;
+    if (a.actOk === false) st.act++;
+    if (!a.goalOk) st.goal++;
+    if (!a.planOk) st.plan++;
+  });
+  return streets;
+}
+
+function renderBreakdown() {
+  const box = document.getElementById("breakdown");
+  if (!box) return;
+  const answers = state.answers || [];
+  const streets = computeBreakdown(answers);
+  const worstChip = document.getElementById("bd-worst");
+
+  const rows = Object.keys(streets).map(k => {
+    const d = streets[k];
+    const pct = (x) => d.n ? Math.round(100 * x / d.n) + "%" : "—";
+    return `<tr>
+      <td>${k}</td>
+      <td style="text-align:right;">${d.n}</td>
+      <td style="text-align:right;">${d.act} <span style="color:var(--muted);">(${pct(d.act)})</span></td>
+      <td style="text-align:right;">${d.goal} <span style="color:var(--muted);">(${pct(d.goal)})</span></td>
+      <td style="text-align:right;">${d.plan} <span style="color:var(--muted);">(${pct(d.plan)})</span></td>
+    </tr>`;
+  }).join("");
+
+  let total = 0, actErr = 0, goalErr = 0, planErr = 0;
+  Object.values(streets).forEach(d => { total += d.n; actErr += d.act; goalErr += d.goal; planErr += d.plan; });
+
+  // худшее: где больше всего промахов по цели+плану относительно числа решений
+  let worst = "—", worstVal = -1;
+  Object.keys(streets).forEach(k => {
+    const d = streets[k];
+    if (!d.n) return;
+    const bad = (d.goal + d.plan) / d.n;
+    if (bad > worstVal) { worstVal = bad; worst = k; }
+  });
+
+  if (worstChip) worstChip.textContent = total ? `слабое место: ${worst}` : "нет данных";
+
+  if (!total) {
+    box.innerHTML = "<p class='score'>Пока нет ответов — нечего разбирать.</p>";
+    return;
+  }
+
+  box.innerHTML = `
+    <div style="overflow-x:auto;">
+      <table style="width:100%; border-collapse:collapse; font-size:13px;">
+        <thead><tr style="color:var(--muted); font-size:11.5px;">
+          <th style="text-align:left; padding:6px 4px;">Улица</th>
+          <th style="text-align:right;">Решений</th>
+          <th style="text-align:right;">Действие ❌</th>
+          <th style="text-align:right;">Цель ⚠️</th>
+          <th style="text-align:right;">План ⚠️</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div class="score" style="margin-top:8px;">
+      Всего решений: <b>${total}</b> · ошибок в действии: <b>${actErr}</b> · без цели: <b>${goalErr}</b> · без плана: <b>${planErr}</b>
+    </div>`;
+
+  // список последних ошибок
+  const errs = answers.filter(a => a.actOk === false || !a.goalOk || !a.planOk).slice(-5).reverse();
+  if (errs.length) {
+    box.innerHTML += `<div style="margin-top:10px;">${errs.map(a => `
+      <div style="background:#18213a; border:1px solid var(--line); border-radius:8px; padding:7px 9px; margin-bottom:6px; font-size:12.5px;">
+        <b>${a.hand}</b> · ${a.street} · ${a.board}
+        ${a.actOk === false ? `<div style="color:#f87171;">действие: ${a.action || "—"}, эталон ${a.correct}</div>` : ""}
+        ${!a.goalOk ? `<div style="color:#fbbf24;">цель: «${(a.goal || "").replace(/</g, "&lt;")}»</div>` : ""}
+        ${!a.planOk ? `<div style="color:#fbbf24;">план: «${(a.plan || "").replace(/</g, "&lt;")}»</div>` : ""}
+      </div>`).join("")}</div>`;
+  }
+}
+
+function initBreakdown() {
+  const toggle = document.getElementById("bd-toggle");
+  const box = document.getElementById("breakdown");
+  const arrow = document.getElementById("bd-arrow");
+  if (!toggle) return;
+  toggle.addEventListener("click", () => {
+    const hidden = box.classList.contains("hidden");
+    box.classList.toggle("hidden", !hidden);
+    arrow.textContent = hidden ? "▾" : "▸";
+  });
+  renderBreakdown();
+}
+/* показываем ошибки прямо на странице */
+window.addEventListener("error", (e) => {
+  let box = document.getElementById("err-box");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "err-box";
+    box.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#7f1d1d;color:#fff;padding:10px;border-radius:8px;font-size:12px;white-space:pre-wrap;";
+    document.body.appendChild(box);
+  }
+  box.textContent = "Ошибка: " + (e.message || e.error) + "\n" + (e.filename || "") + ":" + (e.lineno || "");
+});
+
+/* старт */
+updateSyncUI();
+initSync();
+initInstall();
+bootQuiz();
+initListToggle();
+initAddPanel();
+
+document.getElementById("narrow-reset").addEventListener("click", () => {
+  if (!narrowState) return;
+  narrowState.marked = new Set();
+  renderNarrowGrid();
+});
+
+/* clearNarrowing: удаляет сохранённое сужение по этой раздаче и сопернику */
+function clearNarrowing() {
+  const spot = SPOTS[idx] || {};
+  const villain = (spot.villains && spot.villains[0]) || "";
+  const before = (state.narrowed || []).length;
+  state.narrowed = (state.narrowed || []).filter(n =>
+    !(n.hand === spot.id && (!villain || n.villain === villain)));
+  const removed = before - state.narrowed.length;
+  saveState();
+  cloudPush(true);
+  if (typeof renderGoalBlock === "function") renderGoalBlock();
+  return removed;
+}
+
+document.getElementById("narrow-clear").addEventListener("click", () => {
+  const n = clearNarrowing();
+  const info = document.getElementById("narrow-info");
+  if (info) info.textContent = n ? `Сужение сброшено (удалено записей: ${n}). Сужение заново — с чистого листа.` : "Сохранённых сужений по этой раздаче нет.";
+  if (narrowState) { narrowState.marked = new Set(); renderNarrowGrid(); }
+});
+
+document.getElementById("narrow-save").addEventListener("click", () => {
+  if (!narrowState) return;
+  const e = narrowState.entry;
+  const spot = narrowState.spot || {};
+  const dead = boardDead(spot.board || "");
+  const base = totalCombos(e, dead);
+  const rs = narrowResultSets();
+  const left = combosOf(rs.kept, new Set(), dead);
+
+  state.narrowed.push({
+    at: new Date().toISOString(),
+    hand: spot.id || "",
+    street: spot.street || "",
+    board: spot.board || "",
+    heroPosition: spot.position || "",
+    villain: narrowState.pos,
+    rangeLabel: e.label,
+    baseCombos: base,
+    leftCombos: left,
+    kept: [...rs.kept],
+    removed: [...rs.removed],
+    boardSuits: (spot.board || "").split(/\s+/).filter(Boolean),
+    purpose: (document.getElementById("narrow-purpose") || {}).value || ""
+  });
+  if (state.narrowed.length > 200) state.narrowed = state.narrowed.slice(-200);
+
+  saveState();
+  cloudPush(true);
+  document.getElementById("narrow-info").textContent =
+    `Сохранено: осталось ${left} комбо из ${base} · отправлено в облако`;
+  if (typeof renderGoalBlock === "function") renderGoalBlock();
+});
+
+document.getElementById("range-close").addEventListener("click", () => {
+  document.getElementById("range-modal").classList.remove("open");
+});
+document.getElementById("range-modal").addEventListener("click", (e) => {
+  if (e.target.id === "range-modal") e.target.classList.remove("open");
+});
+updateAddCount();
+if (syncCfg()) cloudPull(true);
+
+/* ---------- база префлопа из префлоп-тренажёра ---------- */
+const PREFLOP_BIN = "6b06adafac6210605aa2f150";
+
+function pfData() {
+  try { return JSON.parse(localStorage.getItem("pfPreflopProfiles") || "null"); } catch (e) { return null; }
+}
+
+function pfApplyBase(name) {
+  const d = pfData();
+  if (!d || !d.profiles) return false;
+  const p = d.profiles[name] || d.profiles[d.active] || d.profiles[Object.keys(d.profiles)[0]];
+  if (!p) return false;
+  RANGES_PREFLOP = { rfi: p.rfi || {}, "3bet_ip": p["3bet_ip"] || {}, "3bet_oop": p["3bet_oop"] || {}, bb: p.bb || {} };
+  localStorage.setItem("pfPreflopBase", name);
+  return true;
+}
+
+function pfRenderSelect() {
+  const sel = document.getElementById("pf-base-select");
+  if (!sel) return;
+  const d = pfData();
+  if (!d || !d.profiles) {
+    sel.innerHTML = '<option value="">— нет данных, нажми «Обновить» —</option>';
+    return;
+  }
+  const cur = localStorage.getItem("pfPreflopBase") || d.active || Object.keys(d.profiles)[0];
+  sel.innerHTML = Object.keys(d.profiles).map(n => '<option value="' + pfEsc(n) + '"' + (n === cur ? ' selected' : '') + '>' + pfEsc(n) + '</option>').join("");
+}
+
+function pfEsc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+async function pfLoadBases() {
+  const st = document.getElementById("pfbase-status");
+  const cfg = syncCfg();
+  if (!cfg || !cfg.apiKey) {
+    if (st) st.textContent = "Сначала подключи синхронизацию (нужен X-Master-Key).";
+    return;
+  }
+  if (st) st.textContent = "Загружаю базы…";
+  try {
+    const res = await fetch("https://api.jsonbin.io/v3/b/" + PREFLOP_BIN + "/latest", { headers: { "X-Master-Key": cfg.apiKey } });
+    if (!res.ok) { if (st) st.textContent = "JSONBin: ошибка " + res.status; return; }
+    const json = await res.json();
+    const rec = json.record || {};
+    if (!rec.profiles) { if (st) st.textContent = "В префлоп-тренажёре нет профилей"; return; }
+    localStorage.setItem("pfPreflopProfiles", JSON.stringify({ profiles: rec.profiles, active: rec.activeProfileName || Object.keys(rec.profiles)[0] }));
+    pfRenderSelect();
+    const cur = localStorage.getItem("pfPreflopBase") || rec.activeProfileName || Object.keys(rec.profiles)[0];
+    if (pfApplyBase(cur)) { if (st) st.textContent = "База: " + cur; bootQuiz(); }
+  } catch (e) {
+    if (st) st.textContent = "Ошибка: " + (e && e.message ? e.message : e);
+  }
+}
+
+(function pfInit() {
+  pfRenderSelect();
+  const sel = document.getElementById("pf-base-select");
+  if (sel) sel.addEventListener("change", () => {
+    if (pfApplyBase(sel.value)) {
+      const st = document.getElementById("pfbase-status");
+      if (st) st.textContent = "База: " + sel.value;
+      bootQuiz();
+    }
+  });
+  const btn = document.getElementById("pf-base-reload");
+  if (btn) btn.addEventListener("click", pfLoadBases);
+  if (pfData()) {
+    const cur = localStorage.getItem("pfPreflopBase") || pfData().active;
+    pfApplyBase(cur);
+  } else if (syncCfg()) {
+    pfLoadBases();
+  }
+})();
+
+/* ================== ЧЕРНОВИК: «что меня бьёт» ================== */
+function bRankOf(ch) {
+  if (ch === "A") return 14;
+  if (ch === "K") return 13;
+  if (ch === "Q") return 12;
+  if (ch === "J") return 11;
+  if (ch === "T") return 10;
+  return Number(ch);
+}
+function bCmp(a, b) {
+  for (var i = 0; i < Math.max(a.length, b.length); i++) {
+    var x = a[i] || 0, y = b[i] || 0;
+    if (x !== y) return x - y;
+  }
+  return 0;
+}
+function bEval5(cards) {
+  var rs = cards.map(function (c) { return bRankOf(c[0]); }).sort(function (a, b) { return b - a; });
+  var flush = cards.every(function (c) { return c[1] === cards[0][1]; });
+  var cnt = {};
+  rs.forEach(function (r) { cnt[r] = (cnt[r] || 0) + 1; });
+  var groups = Object.keys(cnt).map(Number).sort(function (a, b) { return cnt[b] - cnt[a] || b - a; });
+  var counts = groups.map(function (r) { return cnt[r]; });
+  var uniq = groups.slice(0);
+  var straight = 0;
+  if (uniq.length === 5) {
+    if (uniq[0] - uniq[4] === 4) straight = uniq[0];
+    else if (uniq[0] === 14 && uniq[1] === 5 && uniq[2] === 4 && uniq[3] === 3 && uniq[4] === 2) straight = 5;
+  }
+  if (straight && flush) return [8, straight];
+  if (counts[0] === 4) return [7, groups[0], groups[1] || 0];
+  if (counts[0] === 3 && counts[1] === 2) return [6, groups[0], groups[1]];
+  if (flush) return [5].concat(rs);
+  if (straight) return [4, straight];
+  if (counts[0] === 3) return [3, groups[0], groups[1] || 0, groups[2] || 0];
+  if (counts[0] === 2 && counts[1] === 2) return [2, groups[0], groups[1], groups[2] || 0];
+  if (counts[0] === 2) return [1, groups[0], groups[1] || 0, groups[2] || 0, groups[3] || 0];
+  return [0].concat(rs);
+}
+function bBest(cards) {
+  var n = cards.length;
+  if (n < 5) return [0];
+  var best = null;
+  for (var mask = 0; mask < (1 << n); mask++) {
+    var pc = 0, m = mask;
+    while (m) { pc += m & 1; m >>= 1; }
+    if (pc !== 5) continue;
+    var sub = [];
+    for (var i = 0; i < n; i++) if (mask & (1 << i)) sub.push(cards[i]);
+    var sc = bEval5(sub);
+    if (!best || bCmp(sc, best) > 0) best = sc;
+  }
+  return best;
+}
+var BSUITS = ["s", "h", "d", "c"];
+function bCombos(hand) {
+  var r1 = hand[0], r2 = hand[1] || hand[0], out = [], i, j, k;
+  if (hand.length === 2) {
+    for (i = 0; i < 4; i++) for (j = i + 1; j < 4; j++) out.push([r1 + BSUITS[i], r1 + BSUITS[j]]);
+    return out;
+  }
+  if (hand[2] === "s") {
+    for (k = 0; k < 4; k++) out.push([r1 + BSUITS[k], r2 + BSUITS[k]]);
+    return out;
+  }
+  for (i = 0; i < 4; i++) for (j = 0; j < 4; j++) if (i !== j) out.push([r1 + BSUITS[i], r2 + BSUITS[j]]);
+  return out;
+}
+var BCAT = ["старшая карта", "пара", "две пары", "сет", "стрит", "флеш", "фулл-хаус", "каре", "стрит-флеш"];
+/* запасной диапазон: герой открылся (rfi), а коллировал BB — берём защиту BB против позиции героя */
+function beatFallbackRange(spot) {
+  var heroPos = spot.position === "EP" ? "UTG" : spot.position;
+  var v = ((spot.villains && spot.villains[0]) || "").replace("EP", "UTG");
+  if (v !== "BB") return null;
+  var d = (RANGES_PREFLOP.bb || {})["vs " + heroPos];
+  if (!d) return null;
+  var txt = (d.call || "") + (d["3bet"] ? ", " + d["3bet"] : "");
+  var hands = Array.from(expandRange(txt));
+  if (!hands.length) return null;
+  return { hands: hands, note: "защита BB против " + heroPos };
+}
+
+function beatGridData(spot) {
+  var hole = (spot.hole || "").split(" ").filter(Boolean);
+  var board = (spot.board || "").split(" ").filter(Boolean);
+  var dead = {};
+  hole.concat(board).forEach(function (c) { dead[c] = 1; });
+  var hero = bBest(hole.concat(board));
+  var r = (typeof hisRangeForSpot === "function" ? hisRangeForSpot(spot) : null) || { hands: [] };
+  if (!r.hands || !r.hands.length) r = beatFallbackRange(spot) || r;
+  var hands = r.hands || [];
+  var cells = {}, total = 0, beat = 0, beatHands = [];
+  hands.forEach(function (h) {
+    var cs = bCombos(h), tot = 0, bt = 0;
+    cs.forEach(function (c) {
+      if (dead[c[0]] || dead[c[1]]) return;
+      tot++; total++;
+      if (bCmp(bBest(c.concat(board)), hero) > 0) { bt++; beat++; }
+    });
+    if (tot) cells[h] = { tot: tot, bt: bt };
+    if (bt) beatHands.push({ h: h, bt: bt });
+  });
+  beatHands.sort(function (a, b) { return b.bt - a.bt; });
+  return { hero: hero, cells: cells, total: total, beat: beat, beatHands: beatHands, note: r.note || "" };
+}
+function openBeatGrid() {
+  var s = SPOTS[idx];
+  if (!s) return;
+  var d = beatGridData(s);
+  document.getElementById("beat-info").innerHTML =
+    "Твоя рука: <b>" + (BCAT[d.hero[0]] || "") + "</b>. В его диапазоне после мёртвых карт: <b>" + d.total +
+    "</b> комбо, из них бьют тебя <b>" + d.beat + "</b>.";
+  var grid = document.getElementById("beat-grid"), html = "";
+  for (var i = 0; i < 13; i++) for (var j = 0; j < 13; j++) {
+    var h = (typeof goalCellHand === "function") ? goalCellHand(i, j) : "";
+    var c = d.cells[h];
+    var bg = "#18213a", col = "#475569";
+    if (c) { bg = "#475569"; col = "#e2e8f0"; }
+    if (c && c.bt > 0) { bg = "#dc2626"; col = "#fff"; }
+    html += '<div class="pc" title="' + h + ': ' + (c ? c.tot + " комбо, бьют: " + c.bt : "вне диапазона") +
+      '" style="background:' + bg + ';color:' + col + ';">' + h + "</div>";
+  }
+  grid.innerHTML = html;
+  document.getElementById("beat-legend").innerHTML =
+    '<span style="color:#dc2626;">красный</span> — бьют твою руку · <span style="color:#94a3b8;">серый</span> — в его диапазоне, но не бьют · тёмный — вне диапазона.<br>' +
+    (d.note ? "Диапазон: " + d.note + ". " : "") + "Оценка только по готовым рукам на текущем борде; дро не учитываются.";
+  var list = d.beatHands.slice(0, 12).map(function (x) { return x.h + " (" + x.bt + ")"; }).join(", ");
+  document.getElementById("beat-list").innerHTML = d.beat ? "Бьют: " + list + (d.beatHands.length > 12 ? " …" : "") : "Ни одна рука из его диапазона сейчас не бьёт тебя.";
+  document.getElementById("beat-modal").classList.add("open");
+}
+(function () {
+  var close = document.getElementById("beat-close");
+  if (close) close.addEventListener("click", function () { document.getElementById("beat-modal").classList.remove("open"); });
+  var modal = document.getElementById("beat-modal");
+  if (modal) modal.addEventListener("click", function (e) { if (e.target === modal) modal.classList.remove("open"); });
+})();
+</script>
+</body>
+</html>
