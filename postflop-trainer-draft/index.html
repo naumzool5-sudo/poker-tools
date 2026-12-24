@@ -315,7 +315,8 @@
       <select id="range-base-select" style="flex:1; min-width:0; padding:6px 8px; border-radius:8px; background:#18213a; color:var(--text); border:1px solid var(--line); font-size:12px;"></select>
     </div>
     <div id="range-browse-modes" class="range-tabs" style="margin-bottom:6px;"></div>
-    <select id="range-browse-key" style="width:100%; padding:8px 10px; border-radius:9px; background:#18213a; color:var(--text); border:1px solid var(--line); font-size:13px; margin-bottom:8px;"></select>
+    <select id="range-browse-key" style="width:100%; padding:8px 10px; border-radius:9px; background:#18213a; color:var(--text); border:1px solid var(--line); font-size:13px; margin-bottom:6px;"></select>
+    <button class="plain" id="chosen-reset" style="width:100%; font-size:12px; padding:5px 10px; margin-bottom:8px;">↩ Вернуть авто (диапазон из базы)</button>
     <div id="range-tabs" class="range-tabs"></div>
     <div id="range-grid" class="range-grid"></div>
     <div id="range-legend" class="score" style="margin-top:8px;"></div>
@@ -1192,6 +1193,16 @@ function openRangeModal(pos, spotIdx) {
   fillBrowseKeys();
   paintBrowseModes();
   bkeys.addEventListener("change", browseTo);
+  const chosenReset = document.getElementById("chosen-reset");
+  if (chosenReset) chosenReset.onclick = function () {
+    if (state.chosenCharts) delete state.chosenCharts[spot.id + "|" + pos];
+    state.narrowed = (state.narrowed || []).filter(function (n) { return !(n.hand === spot.id && n.villain === pos); });
+    saveState();
+    cloudPush();
+    openRangeModal(pos, spotIdx);
+    const info = document.getElementById("narrow-info");
+    if (info) info.textContent = "Возвращён диапазон из базы — мой выбор и сужение убраны.";
+  };
   const ccSaved = (state.chosenCharts || {})[spot.id + "|" + pos];
   if (ccSaved && keysForMode(ccSaved.mode).indexOf(ccSaved.key) >= 0) {
     bMode = ccSaved.mode;
