@@ -193,7 +193,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.14-черновик · сетка «что меня бьёт»</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.15 · мысли по шагам и подсказка</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1412,9 +1412,17 @@ function render() {
       <div id="planBlock" class="gblock"></div>
       <input type="text" id="plan" class="hidden-input" autocomplete="off">
 
-      <label>Объяснение своими словами</label>
-      <textarea id="expl" rows="2" placeholder="почему так"></textarea>
-      <button class="plain" id="beat-btn" type="button" style="margin-top:6px;">🗺 Сетка: что меня бьёт</button>
+      <label>Мысли по шагам: что вижу</label>
+      <textarea id="think-see" rows="2" placeholder="борд, текстура, что это значит"></textarea>
+      <label>Что у него</label>
+      <textarea id="think-his" rows="2" placeholder="его диапазон: что меня бьёт, что заколлирует хуже"></textarea>
+      <label>Что делаю и зачем</label>
+      <textarea id="think-do" rows="2" placeholder="действие и цель одним предложением"></textarea>
+      <div class="btns" style="margin-top:6px;">
+        <button class="plain" id="hint-btn" type="button">💡 Подсказка</button>
+        <button class="plain" id="beat-btn" type="button">🗺 Сетка: что меня бьёт</button>
+      </div>
+      <div id="hint-box" class="score" style="display:none; margin-top:6px; line-height:1.5;"></div>
 
       <div class="btns">
         <button class="primary" id="check">Проверить</button>
@@ -1434,6 +1442,13 @@ function render() {
   renderPlanBlock();
   const beatBtn = document.getElementById("beat-btn");
   if (beatBtn) beatBtn.addEventListener("click", openBeatGrid);
+  const hintBtn = document.getElementById("hint-btn");
+  if (hintBtn) hintBtn.addEventListener("click", () => {
+    const hb = document.getElementById("hint-box");
+    if (!hb) return;
+    if (hb.style.display === "none") { hb.style.display = "block"; hb.innerHTML = thinkHintHtml(); }
+    else { hb.style.display = "none"; }
+  });
 
   applySpotVisibility(null);
 
@@ -1458,12 +1473,26 @@ function render() {
   renderSpotList();
 }
 
+function thinkHintHtml() {
+  return "<b>Наводящие вопросы — ответ не назван нарочно</b><br>" +
+    "• <b>Что вижу?</b> Какой борд: спаренный, дровяной, сухой? Кто агрессор?<br>" +
+    "• <b>Что у него?</b> Открой сетку «что меня бьёт»: сколько комбо сильнее? Что заколлирует хуже?<br>" +
+    "• <b>Что делаю и зачем?</b> Назови цель: велью, защита, блеф или контроль банка.<br>" +
+    "<span style='color:var(--muted);'>Сначала свои слова — потом «Проверить».</span>";
+}
+function thinkValues() {
+  const g = id => { const el = document.getElementById(id); return el ? el.value.trim() : ""; };
+  return { see: g("think-see"), his: g("think-his"), act: g("think-do") };
+}
+function thEsc(x) { return String(x || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
 function check() {
   if (answered) return;
   const s = SPOTS[idx];
   const goal = document.getElementById("goal").value;
   const plan = document.getElementById("plan").value;
   const v = document.getElementById("verdict");
+  const th = thinkValues();
 
   /* structuredVerdict: судим по выбранным рукам и ветвям плана */
   const hasCorrect = !!(s.correct && s.correct.trim());
@@ -1537,7 +1566,10 @@ function check() {
     planBranches: JSON.parse(JSON.stringify(planState)),
     purpose: userPurpose,
     purposeMatch: purposeMatch,
-    explanation: (document.getElementById("expl") ? document.getElementById("expl").value : ""),
+    explanation: ["Вижу: " + th.see, "У него: " + th.his, "Делаю: " + th.act].join("\n"),
+    thinkSee: th.see,
+    thinkHis: th.his,
+    thinkDo: th.act,
     pairRole: s.pairRole || "",
     goalOk: gOk,
     plan: plan,
@@ -1559,11 +1591,20 @@ function check() {
       <span style="color:var(--muted);"> · </span>
       <span class="${pOk ? 'ok' : 'mid'}">${reqNow.plan ? (pOk ? `✅ план: ${planState.ifCheck} / при агрессии — ${planState.ifFacing}` : `⚠️ план неполный: ${planState.ifCheck ? planState.ifCheck : 'нет решения по улице'}; ${planState.ifFacing ? 'при агрессии — ' + planState.ifFacing : 'нет реакции на агрессию'}`) : "✅ план не нужен — " + reqNow.planWhy}</span>
     </div>
-    <div style="background:#18213a; border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:10px;">
-      <div style="margin-bottom:6px;"><b>Цель эталона:</b> ${s.goal}</div>
-      <div><b>План эталона:</b> ${s.plan}</div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+      <div style="flex:1; min-width:220px; background:#18213a; border:1px solid var(--line); border-radius:8px; padding:12px; font-size:13px;">
+        <b>Твои мысли</b>
+        <div style="margin-top:4px;"><span style="color:var(--muted);">Что вижу:</span> ${thEsc(th.see) || '—'}</div>
+        <div><span style="color:var(--muted);">Что у него:</span> ${thEsc(th.his) || '—'}</div>
+        <div><span style="color:var(--muted);">Что делаю и зачем:</span> ${thEsc(th.act) || '—'}</div>
+      </div>
+      <div style="flex:1; min-width:220px; background:#18213a; border:1px solid var(--line); border-radius:8px; padding:12px; font-size:13px;">
+        <b>Эталон</b>
+        <div style="margin-top:4px; margin-bottom:6px;"><b>Цель:</b> ${s.goal || '—'}</div>
+        <div style="margin-bottom:6px;"><b>План:</b> ${s.plan || '—'}</div>
+        <div style="color:#cbd5e1; font-size:12.5px;">${s.note || ''}</div>
+      </div>
     </div>
-    <div style="color:#cbd5e1; font-size:13px;">${s.note}</div>
   `;
   updateScore();
   renderSpotList();
