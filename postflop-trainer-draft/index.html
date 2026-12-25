@@ -169,6 +169,8 @@
   .pc.st-three { background: #7c3aed; color: #fff; }
   .pc.st-call { background: #f59e0b; color: #1f2937; }
   .pc.cut { background: #111827; color: #374151; text-decoration: line-through; }
+  #beat-grid .pc { cursor: pointer; }
+  #beat-grid .pc.beat-sel { outline: 3px solid #fbbf24; outline-offset: -3px; }
   @media (max-width: 480px) { .pc { font-size: 7px; } }
 
   @media (max-width: 480px) {
@@ -193,7 +195,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.15-1 · мысли по шагам и подсказка</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.16 · выбор рук в сетке и вставка в мысли</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -349,6 +351,14 @@
     <div id="beat-grid" class="range-grid"></div>
     <div id="beat-legend" class="score" style="margin-top:8px;"></div>
     <div id="beat-list" class="score" style="margin-top:8px;"></div>
+    <div id="beat-selected" class="score" style="margin-top:10px; color:#fbbf24;"></div>
+    <div class="btns" style="margin-top:8px; flex-wrap:wrap; gap:6px;">
+      <button class="primary" id="beat-insert" type="button">Вставить в «Что у него»</button>
+      <button class="plain" id="beat-insert-beat" type="button">Вписать всё, что меня бьёт</button>
+      <button class="plain" id="beat-insert-worse" type="button">Вписать, что коллирует хуже</button>
+      <button class="plain" id="beat-clear" type="button">Очистить выбор</button>
+    </div>
+    <p class="score" style="margin-top:6px;">Кликай по клеткам, чтобы выбрать руки. Выбранные обводятся жёлтым.</p>
   </div>
 </div>
 
@@ -2811,10 +2821,25 @@ function beatGridData(spot) {
   beatHands.sort(function (a, b) { return b.bt - a.bt; });
   return { hero: hero, cells: cells, total: total, beat: beat, beatHands: beatHands, note: r.note || "" };
 }
+let beatSelected = new Set();
+let lastBeatData = null;
+
+function renderBeatSelected() {
+  var el = document.getElementById("beat-selected");
+  if (!el) return;
+  var hands = Array.from(beatSelected);
+  if (!hands.length) { el.textContent = "Кликай по клеткам, чтобы выбрать руки для «Что у него»."; return; }
+  var combos = 0, d = lastBeatData;
+  hands.forEach(function (h) { if (d && d.cells[h]) combos += d.cells[h].tot; });
+  el.textContent = "Выбрано: " + hands.join(", ") + " — " + combos + " комбо";
+}
+
 function openBeatGrid() {
   var s = SPOTS[idx];
   if (!s) return;
   var d = beatGridData(s);
+  lastBeatData = d;
+  beatSelected = new Set();
   var pd = (typeof pfData === "function" ? pfData() : null);
   var bname = localStorage.getItem("pfPreflopBase") || (pd && pd.active) || "—";
   document.getElementById("beat-info").innerHTML =
@@ -2827,7 +2852,7 @@ function openBeatGrid() {
     var bg = "#18213a", col = "#475569";
     if (c) { bg = "#475569"; col = "#e2e8f0"; }
     if (c && c.bt > 0) { bg = "#dc2626"; col = "#fff"; }
-    html += '<div class="pc" title="' + h + ': ' + (c ? c.tot + " комбо, бьют: " + c.bt : "вне диапазона") +
+    html += '<div class="pc' + (beatSelected.has(h) ? ' beat-sel' : '') + '" data-h="' + h + '" title="' + h + ': ' + (c ? c.tot + " комбо, бьют: " + c.bt : "вне диапазона") +
       '" style="background:' + bg + ';color:' + col + ';">' + h + "</div>";
   }
   grid.innerHTML = html;
@@ -2836,6 +2861,7 @@ function openBeatGrid() {
     (d.note ? "Диапазон: " + d.note + ". " : "") + "Оценка только по готовым рукам на текущем борде; дро не учитываются.";
   var list = d.beatHands.slice(0, 12).map(function (x) { return x.h + " (" + x.bt + ")"; }).join(", ");
   document.getElementById("beat-list").innerHTML = d.beat ? "Бьют: " + list + (d.beatHands.length > 12 ? " …" : "") : "Ни одна рука из его диапазона сейчас не бьёт тебя.";
+  renderBeatSelected();
   document.getElementById("beat-modal").classList.add("open");
 }
 (function () {
@@ -2843,6 +2869,58 @@ function openBeatGrid() {
   if (close) close.addEventListener("click", function () { document.getElementById("beat-modal").classList.remove("open"); });
   var modal = document.getElementById("beat-modal");
   if (modal) modal.addEventListener("click", function (e) { if (e.target === modal) modal.classList.remove("open"); });
+
+  var gridEl = document.getElementById("beat-grid");
+  if (gridEl) gridEl.addEventListener("click", function (e) {
+    var c = e.target && e.target.closest ? e.target.closest(".pc") : null;
+    if (!c || !c.dataset || !c.dataset.h) return;
+    var h = c.dataset.h;
+    if (beatSelected.has(h)) beatSelected.delete(h); else beatSelected.add(h);
+    c.classList.toggle("beat-sel");
+    renderBeatSelected();
+  });
+
+  function beatInsertText(txt) {
+    var ta = document.getElementById("think-his");
+    if (!ta) return;
+    var cur = (ta.value || "").trim();
+    ta.value = cur ? (cur + " " + txt) : txt;
+    ta.focus();
+    try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (err) {}
+    document.getElementById("beat-modal").classList.remove("open");
+  }
+
+  var bIns = document.getElementById("beat-insert");
+  if (bIns) bIns.addEventListener("click", function () {
+    if (!beatSelected.size) { alert("Сначала выбери руки в сетке"); return; }
+    var hands = [], combos = 0;
+    for (var i = 0; i < 13; i++) for (var j = 0; j < 13; j++) {
+      var h = goalCellHand(i, j);
+      if (beatSelected.has(h)) { hands.push(h); if (lastBeatData && lastBeatData.cells[h]) combos += lastBeatData.cells[h].tot; }
+    }
+    beatInsertText("Его диапазон: " + hands.join(", ") + " (" + combos + " комбо).");
+  });
+  var bBeat = document.getElementById("beat-insert-beat");
+  if (bBeat) bBeat.addEventListener("click", function () {
+    var d = lastBeatData; if (!d) return;
+    var names = d.beatHands.map(function (x) { return x.h; });
+    if (!names.length) { beatInsertText("Ни одна рука его диапазона сейчас меня не бьёт."); return; }
+    beatInsertText("Меня бьют " + d.beat + " из " + d.total + " комбо: " + names.join(", ") + ".");
+  });
+  var bWorse = document.getElementById("beat-insert-worse");
+  if (bWorse) bWorse.addEventListener("click", function () {
+    var d = lastBeatData; if (!d) return;
+    var names = [], cnt = 0;
+    Object.keys(d.cells).forEach(function (h) { if (d.cells[h].bt === 0) { names.push(h); cnt += d.cells[h].tot; } });
+    beatInsertText("Не бьют меня: " + names.join(", ") + " (" + cnt + " комбо).");
+  });
+  var bClear = document.getElementById("beat-clear");
+  if (bClear) bClear.addEventListener("click", function () {
+    beatSelected = new Set();
+    var g2 = document.getElementById("beat-grid");
+    if (g2) g2.querySelectorAll(".pc.beat-sel").forEach(function (el) { el.classList.remove("beat-sel"); });
+    renderBeatSelected();
+  });
 })();
 </script>
 </body>
