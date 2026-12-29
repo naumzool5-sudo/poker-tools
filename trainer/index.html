@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Тренажер Чартов v9.2 — Compact UI</title>
+<title>Тренажер Чартов v9.3 — Compact UI</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f172a">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -353,7 +353,7 @@
 <body>
 
 <div class="app" id="app">
-  <h1>🃏 Тренажер Чартов v9.2</h1>
+  <h1>🃏 Тренажер Чартов v9.3</h1>
   <div class="subtitle">Cloud Sync · PWA · SRS · Game + 13×13 · <span id="profile-badge">—</span></div>
 
   <button class="settings-toggle" id="settings-toggle" onclick="toggleSettings()">
@@ -1359,7 +1359,7 @@ function answer(action) {
 
   ['btn-fold', 'btn-call', 'btn-raise', 'btn-3bet'].forEach(id => document.getElementById(id).disabled = true);
 
-  session.questions.push({ type: currentQ.type, position: currentQ.position, hand: currentQ.hand, correct });
+  session.questions.push({ type: currentQ.type, position: currentQ.position, hand: currentQ.hand, correct, time: Date.now() });
   updateScoreDisplay();
 
   const gridWrap = document.getElementById('grid-wrap');
@@ -1477,7 +1477,13 @@ function showSessionSummary(isSpeed = false) {
   const acc = total > 0 ? Math.round(correct / total * 100) : 0;
 
   if (total > 0) {
-    sessionHistory.push({ date: new Date().toISOString(), acc, total });
+    const t0 = session.questions[0] && session.questions[0].time ? session.questions[0].time : 0;
+    const t1 = session.questions[total - 1] && session.questions[total - 1].time ? session.questions[total - 1].time : 0;
+    sessionHistory.push({
+      date: new Date().toISOString(), acc, total, correct,
+      mode: mode, filter: spotFilter,
+      durationSec: t0 && t1 ? Math.round((t1 - t0) / 1000) : 0
+    });
     if (sessionHistory.length > 10) sessionHistory.shift();
     saveLocally();
   }
@@ -1499,6 +1505,39 @@ function closeSession() { document.getElementById('session-modal').classList.rem
 function newSession() { document.getElementById('session-modal').classList.remove('open'); session = { questions: [] }; currentSessionMistakes = []; updateScoreDisplay(); nextQuestion(); }
 
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function typeKeyParts(k) {
+  const types = ['3bet_ip', '3bet_oop', 'rfi', 'bb'];
+  const t = types.find(t => k === t || k.startsWith(t + '_')) || '';
+  return { type: t, pos: k.slice(t.length + 1) };
+}
+function typeKeyLabel(k) {
+  const p = typeKeyParts(k);
+  const names = { rfi: 'RFI', '3bet_ip': '3-Bet IP', '3bet_oop': '3-Bet OOP', bb: 'BB Defense' };
+  return (names[p.type] || p.type) + (p.pos ? ' ' + p.pos : '');
+}
+function filterLabelOf(f) {
+  if (!f || f === 'all') return 'Все позиции';
+  const names = { rfi: 'RFI', '3bet_ip': '3-Bet IP', '3bet_oop': '3-Bet OOP', bb: 'BB Def' };
+  const p = typeKeyParts(f);
+  return (names[p.type] || p.type) + ': ' + p.pos;
+}
+
+/* trainKey: запустить сессию только по одной ситуации (например bb_vs SB) */
+function trainKey(key) {
+  const p = typeKeyParts(key);
+  if (!p.type) return;
+  mode = p.type;
+  document.querySelectorAll('.modes button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  updateSpotFilter();
+  const sel = document.getElementById('spot-filter');
+  sel.value = key;
+  spotFilter = key;
+  document.getElementById('stats-modal').classList.remove('open');
+  session = { questions: [] };
+  updateScoreDisplay();
+  nextQuestion();
+}
 
 function showStats() {
   const acc = stats.total > 0 ? Math.round(stats.correct / stats.total * 100) : 0;
@@ -1564,6 +1603,41 @@ function showStats() {
       });
     }
   }
+
+  // === последние сессии ===
+  html += `<h3>Последние сессии</h3>`;
+  if (!sessionHistory.length) {
+    html += `<div class="stat-row"><span class="label">Пока нет записей</span></div>`;
+  } else {
+    html += `<div style="overflow-x:auto;"><table style="width:100%; border-collapse:collapse; font-size:12px;">
+      <thead><tr style="color:#94a3b8;"><th style="text-align:left;">Когда</th><th style="text-align:left;">Режим</th><th style="text-align:left;">Ситуация</th><th style="text-align:right;">Точность</th></tr></thead><tbody>`;
+    sessionHistory.slice().reverse().forEach(h => {
+      const when = h.date ? new Date(h.date).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+      const ml = h.mode ? (h.mode === 'mix' ? 'Микс' : (typeNames[h.mode] || h.mode)) : '—';
+      const fl = h.filter ? filterLabelOf(h.filter) : '—';
+      html += `<tr style="border-top:1px solid #1e293b;"><td style="padding:3px 4px;">${escapeHtml(when)}</td><td>${escapeHtml(ml)}</td><td>${escapeHtml(fl)}</td><td style="text-align:right;">${h.acc}% (${h.total})</td></tr>`;
+    });
+    html += `</tbody></table></div>`;
+  }
+
+  // === по ситуациям + слабые места ===
+  html += `<h3>По ситуациям</h3>`;
+  const allKeys = Object.keys(stats.byKey).filter(k => stats.byKey[k].t > 0).sort((a, b) => (stats.byKey[a].c / stats.byKey[a].t) - (stats.byKey[b].c / stats.byKey[b].t));
+  if (!allKeys.length) html += `<div class="stat-row"><span class="label">Пока нет данных</span></div>`;
+  allKeys.forEach(k => {
+    const sv = stats.byKey[k];
+    const a = Math.round(sv.c / sv.t * 100);
+    const errs = Object.keys(mistakes).filter(mk => mk.startsWith(k + '_') && mistakes[mk] > 0)
+      .sort((x, y) => mistakes[y] - mistakes[x]).slice(0, 4).map(mk => mk.slice(k.length + 1));
+    html += `<div style="border-top:1px solid #1e293b; padding:6px 0;">
+      <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
+        <span class="label">${escapeHtml(typeKeyLabel(k))}</span>
+        <span class="val ${a >= 80 ? 'good' : a >= 60 ? 'mid' : 'bad'}">${sv.c} / ${sv.t} (${a}%)</span>
+        ${sv.t >= 5 ? `<button class="secondary" style="padding:3px 8px; font-size:12px;" onclick="trainKey('${escapeHtml(k)}')">▶ Тренировать</button>` : ''}
+      </div>
+      ${errs.length ? `<div style="font-size:11.5px; color:#94a3b8; margin-top:3px;">Ошибки: ${escapeHtml(errs.join(', '))}</div>` : ''}
+    </div>`;
+  });
 
   document.getElementById('stats-content').innerHTML = html;
   document.getElementById('stats-modal').classList.add('open');
