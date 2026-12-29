@@ -195,7 +195,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.18 · раздачи в отдельном облаке</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.19 · ответы в отдельном облаке</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1235,6 +1235,7 @@ const STATE_KEY = "pp_state";
 const SYNC_KEY = "pp_sync_config";
 /* раздачи вынесены в отдельный бин, чтобы не упираться в лимит 100 КБ основного */
 const SPOTS_BIN = "6b33bf4920bef432c74be05c";
+const ANSWERS_BIN = "6b33c15227a63f3294e0aca6";
 
 let state = { answered: [], stats: { answered: 0, goal: 0, plan: 0 }, answers: [], narrowed: [], chosenCharts: {}, savedAt: 0, note: "" };
 try {
@@ -1304,6 +1305,41 @@ function cloudPushSpots(force) {
   }, force ? 0 : 800);
 }
 
+async function cloudPullAnswers(silent) {
+  const cfg = syncCfg();
+  if (!cfg || !cfg.apiKey) return false;
+  try {
+    const res = await fetch(`https://api.jsonbin.io/v3/b/${ANSWERS_BIN}/latest`, { headers: { "X-Master-Key": cfg.apiKey } });
+    if (!res.ok) { if (!silent) alert("JSONBin (ответы): ошибка " + res.status); return false; }
+    const json = await res.json();
+    const rec = json.record || {};
+    if (Array.isArray(rec.answers)) {
+      state.answers = rec.answers;
+      saveState();
+      return true;
+    }
+  } catch (e) {
+    if (!silent) alert("Ошибка сети (ответы)");
+  }
+  return false;
+}
+
+let answersPushTimer = null;
+function cloudPushAnswers(force) {
+  const cfg = syncCfg();
+  if (!cfg || !cfg.apiKey) return;
+  if (answersPushTimer) clearTimeout(answersPushTimer);
+  answersPushTimer = setTimeout(async () => {
+    try {
+      await fetch(`https://api.jsonbin.io/v3/b/${ANSWERS_BIN}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "X-Master-Key": cfg.apiKey },
+        body: JSON.stringify({ savedAt: new Date().toISOString(), answers: state.answers || [] })
+      });
+    } catch (e) {}
+  }, force ? 0 : 800);
+}
+
 async function cloudPull(silent) {
   const cfg = syncCfg();
   if (!cfg || !cfg.binId || !cfg.apiKey) return false;
@@ -1315,7 +1351,9 @@ async function cloudPull(silent) {
     if (rec.stats) {
       state = Object.assign({}, state, rec);
       delete state.custom;              // раздачи — в отдельном бине (SPOTS_BIN)
+      delete state.answers;             // ответы — в отдельном бине (ANSWERS_BIN)
       await cloudPullSpots(silent);
+      await cloudPullAnswers(silent);
       saveState();
       bootQuiz();
       updateAddCount();
@@ -1339,11 +1377,13 @@ function cloudPush(force) {
     try {
       const toPush = Object.assign({}, state);
       delete toPush.custom;             // раздачи уходят в SPOTS_BIN
+      delete toPush.answers;            // ответы уходят в ANSWERS_BIN
       await fetch(`https://api.jsonbin.io/v3/b/${cfg.binId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", "X-Master-Key": cfg.apiKey },
         body: JSON.stringify({ savedAt: new Date().toISOString(), ...toPush })
       });
+      cloudPushAnswers(force);
     } catch (e) {}
   }, force ? 0 : 800);
 }
