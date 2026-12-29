@@ -197,7 +197,7 @@
   <!-- Вкладка 1: Старт -->
   <div id="tab-start" class="tab-content">
     <h2>Доброе утро, боец!</h2>
-    <p style="color:#64748b; font-size:11px; margin:-6px 0 10px;">Версия Хаба 2.0 · переработан</p>
+    <p style="color:#64748b; font-size:11px; margin:-6px 0 10px;">Версия Хаба 2.1 · раздельные бины</p>
     <p style="color: var(--muted); margin-bottom: 15px;">Ритуал перед стартом сессии. Прочитай, настройся, выдохни.</p>
     <div class="filter-box">
       <p>💡 Философский фильтр</p>
@@ -1376,6 +1376,11 @@
       if (!res.ok) { status.textContent = "Ошибка JSONBin: " + res.status; return; }
       const json = await res.json();
       const rec = json.record || {};
+      /* ответы постфлоп-тренажёра теперь в отдельном бине */
+      try {
+        const ar = await fetch("https://api.jsonbin.io/v3/b/6b33c15227a63f3294e0aca6/latest", { headers: { "X-Master-Key": key } });
+        if (ar.ok) { const aj = await ar.json(); const a = (aj.record || {}).answers; if (Array.isArray(a)) rec.answers = a; }
+      } catch (e) {}
       render(rec, json.metadata && json.metadata.updatedAt);
     } catch (e) {
       status.textContent = "Ошибка сети";
