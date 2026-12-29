@@ -195,7 +195,7 @@
     <h1>Постфлоп-тренажёр</h1>
     <span class="chip off" id="sync-chip">☁️ выкл</span>
   </header>
-  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.17 · фикс ярлыков EP/UTG</div>
+  <div class="sub" style="color:#64748b; font-size:11px;">Версия 2.18 · раздачи в отдельном облаке</div>
   <div class="sub" id="subline">Перед ставкой назови цель и план. Нажми на позицию за столом — покажу её префлоп-диапазон.</div>
 
   <div class="btns" style="margin:0 0 12px;">
@@ -1233,6 +1233,8 @@ function openRangeModal(pos, spotIdx) {
 /* ---------- состояние и синхронизация ---------- */
 const STATE_KEY = "pp_state";
 const SYNC_KEY = "pp_sync_config";
+/* раздачи вынесены в отдельный бин, чтобы не упираться в лимит 100 КБ основного */
+const SPOTS_BIN = "6b33bf4920bef432c74be05c";
 
 let state = { answered: [], stats: { answered: 0, goal: 0, plan: 0 }, answers: [], narrowed: [], chosenCharts: {}, savedAt: 0, note: "" };
 try {
@@ -1267,6 +1269,41 @@ function updateSyncUI() {
   if (cfg && hint) hint.textContent = "Данные уходят в облако после каждого ответа.";
 }
 
+async function cloudPullSpots(silent) {
+  const cfg = syncCfg();
+  if (!cfg || !cfg.apiKey) return false;
+  try {
+    const res = await fetch(`https://api.jsonbin.io/v3/b/${SPOTS_BIN}/latest`, { headers: { "X-Master-Key": cfg.apiKey } });
+    if (!res.ok) { if (!silent) alert("JSONBin (раздачи): ошибка " + res.status); return false; }
+    const json = await res.json();
+    const rec = json.record || {};
+    if (Array.isArray(rec.custom)) {
+      state.custom = rec.custom;
+      saveState();
+      return true;
+    }
+  } catch (e) {
+    if (!silent) alert("Ошибка сети (раздачи)");
+  }
+  return false;
+}
+
+let spotsPushTimer = null;
+function cloudPushSpots(force) {
+  const cfg = syncCfg();
+  if (!cfg || !cfg.apiKey) return;
+  if (spotsPushTimer) clearTimeout(spotsPushTimer);
+  spotsPushTimer = setTimeout(async () => {
+    try {
+      await fetch(`https://api.jsonbin.io/v3/b/${SPOTS_BIN}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "X-Master-Key": cfg.apiKey },
+        body: JSON.stringify({ savedAt: new Date().toISOString(), custom: state.custom || [] })
+      });
+    } catch (e) {}
+  }, force ? 0 : 800);
+}
+
 async function cloudPull(silent) {
   const cfg = syncCfg();
   if (!cfg || !cfg.binId || !cfg.apiKey) return false;
@@ -1277,6 +1314,8 @@ async function cloudPull(silent) {
     const rec = json.record || {};
     if (rec.stats) {
       state = Object.assign({}, state, rec);
+      delete state.custom;              // раздачи — в отдельном бине (SPOTS_BIN)
+      await cloudPullSpots(silent);
       saveState();
       bootQuiz();
       updateAddCount();
@@ -1298,10 +1337,12 @@ function cloudPush(force) {
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = setTimeout(async () => {
     try {
+      const toPush = Object.assign({}, state);
+      delete toPush.custom;             // раздачи уходят в SPOTS_BIN
       await fetch(`https://api.jsonbin.io/v3/b/${cfg.binId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", "X-Master-Key": cfg.apiKey },
-        body: JSON.stringify({ savedAt: new Date().toISOString(), ...state })
+        body: JSON.stringify({ savedAt: new Date().toISOString(), ...toPush })
       });
     } catch (e) {}
   }, force ? 0 : 800);
@@ -1366,6 +1407,7 @@ function deleteSpot(i) {
   state.custom = (state.custom || []).filter(x => !(x.id === s.id && x.street === s.street && x.board === s.board));
   saveState();
   cloudPush(true);
+  cloudPushSpots(true);
   rebuildSpots();
   answeredSet.clear();
   (state.answered || []).forEach(k => answeredSet.add(Number(k)));
@@ -2018,6 +2060,7 @@ function initAddPanel() {
     state.custom.push(spot);
     saveState();
     cloudPush(true);
+    cloudPushSpots(true);
 
     SPOTS = BUILTIN_SPOTS.concat(state.custom);
     renderSpotList();
